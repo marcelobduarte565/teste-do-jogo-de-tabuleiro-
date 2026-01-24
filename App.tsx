@@ -1,7 +1,7 @@
 
 import React, { useState, useCallback } from 'react';
 import type { GameData } from './types';
-import { generateGame, getAestheticSuggestions, generateCoverImage, generateBoardTexture } from './services/geminiService';
+import { generateGame, generateCoverImage, generateBoardTexture } from './services/geminiService';
 import Header from './components/Header';
 import GameInput from './components/GameInput';
 import GameDisplay from './components/GameDisplay';
@@ -29,26 +29,19 @@ const App: React.FC = () => {
       
       setLoadingStep('Criando arte visual e texturas...');
       
-      const aestheticsPromise = getAestheticSuggestions(userInput);
       const coverImagePromise = generateCoverImage(data.title, userInput);
       const boardTexturePromise = generateBoardTexture(userInput);
 
-      const [aesthetics, coverImage, boardTexture] = await Promise.all([
-          aestheticsPromise, 
+      const [coverImage, boardTexture] = await Promise.all([
           coverImagePromise,
           boardTexturePromise
       ]);
 
-      if (aesthetics) {
-          data.themeColors = aesthetics.colors;
-          data.aesthetic = {
-            suggestions: aesthetics.text,
-            sources: aesthetics.sources
-          };
-      }
-
       if (coverImage) data.coverImage = coverImage;
       if (boardTexture) data.boardTexture = boardTexture;
+      
+      // Cores padrão baseadas no tema para o tabuleiro
+      data.themeColors = ["#10B981", "#3B82F6", "#F3F4F6"];
 
       setGameData(data);
     } catch (e: any) {

@@ -4,19 +4,10 @@ import type { GameData } from '../types';
 import GameBoard from './GameBoard';
 import GameCards from './GameCards';
 import GameRules from './GameRules';
-import VisualInspiration from './VisualInspiration';
 import PdfCustomizer from './PdfCustomizer';
 import BoardIcon from './BoardIcon';
 import CardsIcon from './CardsIcon';
 import RulesIcon from './RulesIcon';
-
-// Ícone simples para a aba de arte
-const ArtIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round">
-    <path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-    <path d="M12 21a9 9 0 0 0 9 -9a9 9 0 1 0 -18 0c0 1.488 .36 2.891 1 4.127l3.5 3.873l3.5 -3.873z"></path>
-  </svg>
-);
 
 // Ícone para Download/Config
 const DownloadIcon = () => (
@@ -32,7 +23,7 @@ interface GameDisplayProps {
   gameData: GameData;
 }
 
-type ActiveTab = 'board' | 'cards' | 'rules' | 'aesthetic' | 'download';
+type ActiveTab = 'board' | 'cards' | 'rules' | 'download';
 
 const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('board');
@@ -45,8 +36,6 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
         return <GameCards cards={gameData.cards} />;
       case 'rules':
         return <GameRules rules={gameData.rules} />;
-      case 'aesthetic':
-        return <VisualInspiration aesthetic={gameData.aesthetic} />;
       case 'download':
         return <PdfCustomizer gameData={gameData} />;
       default:
@@ -70,7 +59,7 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
 
   return (
     <div className="mt-8">
-      {/* Imagem de Capa Gerada (Se existir) */}
+      {/* Imagem de Capa Gerada */}
       {gameData.coverImage && (
         <div className="max-w-xs mx-auto mb-8 animate-fade-in">
            <div className="aspect-square rounded-xl overflow-hidden border-4 border-teal-500/30 shadow-2xl relative group">
@@ -99,9 +88,6 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
         <TabButton tabName="board" label="Tabuleiro" icon={<BoardIcon />} />
         <TabButton tabName="cards" label="Cartas" icon={<CardsIcon />} />
         <TabButton tabName="rules" label="Regras" icon={<RulesIcon />} />
-        {gameData.aesthetic && (
-            <TabButton tabName="aesthetic" label="Inspiração" icon={<ArtIcon />} />
-        )}
         <TabButton tabName="download" label="Customizar & Baixar" icon={<DownloadIcon />} />
       </div>
       <div className="p-1 md:p-4 bg-gray-800/30 rounded-xl border border-gray-700 min-h-[400px]">

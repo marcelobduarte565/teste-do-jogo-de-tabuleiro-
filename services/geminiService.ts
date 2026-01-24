@@ -1,5 +1,5 @@
 
-import type { GameData, GroundingMetadata } from '../types';
+import type { GameData } from '../types';
 import { GoogleGenAI, Type } from '@google/genai';
 
 const DEFAULT_TEXTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADIAAAAyCAMAAAAp4XiDAAAAUVBMVEWFhYWDg4N8fHxqeXJvf3+FiIeOkpGNlI+AlIF2gHhzgXR/h4F9hH2Df4OEhISMg4x1g3ZzhHODgoKBgoF7fHt/f39+fn6EhISDg4N8fHx9fX229W3iAAAAG3RSTlMABrubKPj69vS2M/v28/Nq/vz58fH079vVwL21jo0AAAIlSURBVEjH7dbbcoMgEAZgIQhKQMWrRqOJy///xT2Ie8LuzC7tQz84PHR10D+6Lr/W20b97o/DdvO6yO06nQ9qu1tXu8e2tZvX5aG2+3W1+25b+8d1eajtf13tvtvW/nldHmr7X1e777a1f1yXh9r+19Xuu23tn9flobb/dbX7blv753V5qO1/Xe2+29b+cV0eavtfV7vvtrV/XJeH2v7X1e67be2f1+Whtv91tftW/vndXmo7X9d7b7b1v5xXR5q+19Xu++2tX9cl4fa/tfV7rtt7R/X5aG2/3W1+25b+8d1eajtf13tvtvW/nldHmr7X1e777a1f1yXh9r+19Xuu23tn9flobb/dbX7blv753V5qO1/Xe2+29b+cV0eavtfV7vvtrV/XJeH2v7X1e67be2f1+Whtv91tftuW/vndXmo7X9d7b7b1v5xXR5q+19Xu++2tf9f10/r76d+A828q7/Wz2WdAAAAAElFTkSuQmCC";
@@ -135,11 +135,3 @@ export const generateGame = async (userInput: string, numSpaces: number, numCard
     if (!text) throw new Error("A IA retornou uma resposta vazia.");
     return JSON.parse(text.trim()) as GameData;
 };
-
-export const getAestheticSuggestions = async (theme: string): Promise<{ text: string, sources: GroundingMetadata[], colors: string[] }> => {
-  return {
-      text: "Estilo lúdico e vibrante focado no tema solicitado.",
-      colors: ["#10B981", "#EF4444", "#3B82F6", "#F59E0B", "#F3F4F6"],
-      sources: []
-  };
-}

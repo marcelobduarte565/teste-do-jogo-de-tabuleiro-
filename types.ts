@@ -14,13 +14,6 @@ export interface GameCard {
   options?: string[]; // Opções de múltipla escolha
 }
 
-export interface AestheticReference {
-  styleName: string;
-  description: string;
-  colorPalette: string[];
-  searchQuery: string;
-}
-
 export interface GroundingMetadata {
   uri: string;
   title: string;
@@ -48,10 +41,6 @@ export interface GameData {
   bncc?: BNCCData;
   coverImage?: string; // Base64 image string
   boardTexture?: string; // Base64 background pattern
-  aesthetic?: {
-    suggestions: string;
-    sources: GroundingMetadata[];
-  };
 }
 
 export interface PdfSettings {
