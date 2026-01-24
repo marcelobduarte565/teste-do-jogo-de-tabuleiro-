@@ -1,7 +1,6 @@
 
 import React from 'react';
 import type { GroundingMetadata } from '../types';
-import ReactMarkdown from 'react-markdown'; // Note: We don't have react-markdown in importmap, so we will render basic text for now to be safe, or assume user installs it. Let's stick to safe text rendering.
 
 interface VisualInspirationProps {
   aesthetic?: {

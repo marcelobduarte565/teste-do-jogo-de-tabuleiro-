@@ -1,3 +1,4 @@
+
 import { jsPDF } from 'jspdf';
 import type { GameData, PdfSettings, PdfProgressCallback } from '../types';
 
@@ -243,9 +244,11 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
         const typeRgb = hexToRgb(typeColor);
         doc.setDrawColor(200, 200, 200);
         doc.setLineWidth(0.1);
-        doc.setLineDash([2, 2]);
+        // @ts-ignore
+        if (typeof doc.setLineDash === 'function') doc.setLineDash([2, 2], 0);
         doc.rect(x, y, cardW, cardH); 
-        doc.setLineDash([]);
+        // @ts-ignore
+        if (typeof doc.setLineDash === 'function') doc.setLineDash([], 0);
         doc.setFillColor(cBg.r, cBg.g, cBg.b);
         doc.setDrawColor(100, 100, 100);
         doc.setLineWidth(0.2);
