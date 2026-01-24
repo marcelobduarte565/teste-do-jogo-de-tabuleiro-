@@ -1,0 +1,5 @@
+{
+  "name": "Copy of Gerador de Jogo de Tabuleiro AI",
+  "description": "Um aplicativo que usa IA para gerar um jogo de tabuleiro completo, incluindo tabuleiro, cartas e regras, a partir de um tema de texto fornecido pelo usuário.",
+  "requestFramePermissions": []
+}
