@@ -8,11 +8,11 @@ Crie um arquivo `.env.local` na raiz (ou copie de `.env.example`) com as variáv
 
 ```env
 GEMINI_API_KEY=sua_chave_do_google_ai_studio
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-4-hydrogen
 ```
 
 - `GEMINI_API_KEY` **(obrigatória)**: chave da API do Google Gemini usada exclusivamente no servidor (`/api/generate-game.ts`).
-- `GEMINI_MODEL` *(opcional)*: modelo Gemini utilizado na geração do jogo. Padrão: `gemini-2.5-flash`.
+- `GEMINI_MODEL` *(opcional)*: modelo Gemini utilizado na geração do jogo. Padrão: `gemini-4-hydrogen`.
 
 > **Segurança:** Nunca versione `.env` ou `.env.local` nem exponha `GEMINI_API_KEY` com prefixo `VITE_`.
 
@@ -45,5 +45,5 @@ GEMINI_MODEL=gemini-2.5-flash
    - **Output Directory:** `dist`
 4. Em **Settings > Environment Variables**, adicione:
    - `GEMINI_API_KEY` = sua chave do Google AI Studio
-   - `GEMINI_MODEL` = `gemini-2.5-flash` *(opcional)*
+   - `GEMINI_MODEL` = `gemini-4-hydrogen` *(opcional)*
 5. Clique em **Deploy**. O Vercel publicará o frontend estático a partir de `dist` e a função serverless em `/api/generate-game`.

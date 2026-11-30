@@ -154,7 +154,7 @@ function parseGeminiError(error: any): { status: number; message: string } {
   if (code === 404 || lower.includes('not_found')) {
     return {
       status: 404,
-      message: 'O modelo configurado em GEMINI_MODEL não foi encontrado ou não está disponível para esta chave.',
+      message: `O modelo configurado em GEMINI_MODEL não foi encontrado ou não está disponível para esta chave (${innerMessage}).`,
     };
   }
 
@@ -230,7 +230,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const filteredBnccSkills = filterBnccByLearningLevel(allBnccSkills, safeLearningLevel);
   const hasBnccForLevel = filteredBnccSkills.length > 0;
 
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const DEFAULT_MODEL = 'gemini-4-hydrogen';
+  const configuredModel = process.env.GEMINI_MODEL?.trim();
+  const model = configuredModel || DEFAULT_MODEL;
 
   const ai = new GoogleGenAI({
     apiKey,
@@ -356,17 +358,32 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
   `.trim();
 
   try {
-    const response = await ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema,
-        temperature: 0.7,
-        maxOutputTokens: 8192,
-        thinkingConfig: { thinkingBudget: 0 },
-      },
-    });
+    const generateWithModel = (targetModel: string) =>
+      ai.models.generateContent({
+        model: targetModel,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema,
+          temperature: 0.7,
+          maxOutputTokens: 8192,
+        },
+      });
+
+    let response;
+    try {
+      response = await generateWithModel(model);
+    } catch (modelErr: any) {
+      const parsedModelErr = parseGeminiError(modelErr);
+      if (parsedModelErr.status === 404 && model !== DEFAULT_MODEL) {
+        console.warn(
+          `[api/generate-game] Modelo "${model}" retornou 404; usando fallback "${DEFAULT_MODEL}".`
+        );
+        response = await generateWithModel(DEFAULT_MODEL);
+      } else {
+        throw modelErr;
+      }
+    }
 
     const rawText = response.text;
     if (!rawText) {
