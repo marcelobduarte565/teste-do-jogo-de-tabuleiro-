@@ -9,11 +9,11 @@ interface GameInputProps {
 }
 
 const exampleThemes = [
-  "Jornada da Sustentabilidade e Reciclagem",
-  "Sistema Solar e os Planetas",
-  "Aventura da Matemática com Operações Básicas",
-  "Viagem pelo Brasil e seus Biomas",
-  "A História do Brasil Colonial"
+  "Bacias hidrográficas do Brasil",
+  "Urbanização e problemas urbanos",
+  "Biomas brasileiros e preservação ambiental",
+  "Clima, relevo e paisagens do Brasil",
+  "Formação territorial e regiões do Brasil"
 ];
 
 const GameInput: React.FC<GameInputProps> = ({ userInput, setUserInput, onGenerate, isLoading }) => {
@@ -34,9 +34,6 @@ const GameInput: React.FC<GameInputProps> = ({ userInput, setUserInput, onGenera
     "Ensino Fundamental II - 7º Ano",
     "Ensino Fundamental II - 8º Ano",
     "Ensino Fundamental II - 9º Ano",
-    "Ensino Médio - 1º Ano",
-    "Ensino Médio - 2º Ano",
-    "Ensino Médio - 3º Ano",
     "Livre / Geral"
   ];
 
@@ -125,7 +122,7 @@ const GameInput: React.FC<GameInputProps> = ({ userInput, setUserInput, onGenera
         {/* Área de Texto / Prompt do Tema */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-bold text-stone-800 flex items-center justify-between">
-            <span>Qual é o tema da sua aula ou atividade?</span>
+            <span>Qual é o tema de Geografia da sua aula?</span>
             <span className="text-xs text-stone-500 font-normal">Pressione Ctrl+Enter para gerar</span>
           </label>
           <div className="relative">
@@ -134,7 +131,7 @@ const GameInput: React.FC<GameInputProps> = ({ userInput, setUserInput, onGenera
               onChange={(e) => setUserInput(e.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={300}
-              placeholder="Ex: Uma expedição sobre a Floresta Amazônica, fauna, flora e preservação ambiental..."
+              placeholder="Ex: Bacias hidrográficas do Brasil, Urbanização e problemas urbanos..."
               className="w-full h-32 p-4 pr-32 bg-stone-50 border-2 border-stone-200 rounded-xl text-stone-800 placeholder-stone-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all resize-none text-base sm:text-lg leading-relaxed shadow-inner"
               disabled={isLoading}
             />

@@ -317,9 +317,10 @@ ${filteredBnccSkills.map((s) => `   - ${s.code}: ${s.text}`).join('\n')}
     : '';
 
   const prompt = `
-Você é um especialista em Gamificação Educacional e Design Pedagógico no Brasil.
-Crie um jogo de tabuleiro pedagógico completo, divertido e pronto para uso em sala de aula sobre o tema: "${trimmedInput}".
+Você é um professor de Geografia especialista em gamificação educacional e Design Pedagógico no Brasil.
+Crie um jogo de tabuleiro pedagógico completo de Geografia, divertido e pronto para uso em sala de aula sobre o tema: "${trimmedInput}".
 Todo o conteúdo deve ser escrito exclusivamente em português do Brasil, com linguagem e profundidade adequadas ao nível informado: ${safeLearningLevel}.
+Todo o conteúdo das cartas deve ser exclusivamente de Geografia.
 
 REQUISITOS OBRIGATÓRIOS:
 
@@ -363,6 +364,7 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
         responseSchema,
         temperature: 0.7,
         maxOutputTokens: 8192,
+        thinkingConfig: { thinkingBudget: 0 },
       },
     });
 
@@ -530,6 +532,9 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
           finalAnswer = null;
           revisar = true;
         }
+        if (isChallengeCard && cleanedOptions.length !== 4) {
+          revisar = true;
+        }
       }
 
       return {
@@ -555,6 +560,7 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
           description: 'Ótimo trabalho em equipe! Avance 2 casas no tabuleiro.',
           options: [],
           answer: null,
+          revisar: true,
         });
       } else {
         normalizedCards.push({
@@ -563,6 +569,7 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
           description: 'Hora de revisar o conteúdo com a turma. Volte 1 casa.',
           options: [],
           answer: null,
+          revisar: true,
         });
       }
     }
