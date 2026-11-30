@@ -106,12 +106,14 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData, onUpdateGameData })
           <div className="max-w-4xl mx-auto mb-6 bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 shadow-2xs animate-fade-in">
               <div className="shrink-0 flex flex-col items-start gap-1.5 mt-0.5">
                   <div className="bg-amber-500 text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow-2xs uppercase tracking-wider">
-                      BNCC: {gameData.bncc.code}
+                      BNCC: {gameData.bncc.code || 'Não identificado'}
                   </div>
               </div>
               <div className="flex-1">
                   <h4 className="text-amber-950 font-bold text-sm sm:text-base mb-0.5">Habilidade Pedagógica Trabalhada</h4>
-                  <p className="text-stone-700 text-sm italic font-medium">{gameData.bncc.description}</p>
+                  {gameData.bncc.description && (
+                      <p className="text-stone-700 text-sm italic font-medium">{gameData.bncc.description}</p>
+                  )}
                   {gameData.bncc.verificar && (
                       <p className="mt-2 text-xs font-bold text-amber-900 bg-amber-100/90 border border-amber-300/80 rounded-lg px-2.5 py-1.5 inline-block">
                           ⚠ Confira esta habilidade no documento oficial da BNCC.

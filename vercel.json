@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/generate-game.ts": {
+      "includeFiles": "data/bncc-geografia.md"
+    }
+  }
+}

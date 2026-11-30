@@ -1,13 +1,94 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { GoogleGenAI, Type } from '@google/genai';
+import * as fs from 'fs';
+import * as path from 'path';
 
 export const config = {
   maxDuration: 60,
 };
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
-const BNCC_EF_REGEX = /^EF\d{2}[A-Z]{2}\d{2}$/;
 const DEFAULT_THEME_COLORS = ['#0D9488', '#F59E0B', '#F3F4F6'];
+
+interface BnccSkillEntry {
+  code: string;
+  ano: string;
+  gradeNumber: number | null;
+  unidadeTematica: string;
+  text: string;
+}
+
+let cachedBnccSkills: BnccSkillEntry[] | null = null;
+
+function extractGradeNumber(label: string): number | null {
+  const lower = label.toLowerCase();
+  if (
+    lower.includes('educação infantil') ||
+    lower.includes('educacao infantil') ||
+    lower.includes('ensino médio') ||
+    lower.includes('ensino medio')
+  ) {
+    return null;
+  }
+  const match = lower.match(/(\d)\s*[ºo°]?\s*ano/);
+  if (match) {
+    const num = parseInt(match[1], 10);
+    return num >= 1 && num <= 9 ? num : null;
+  }
+  const plainDigit = lower.trim().match(/^(\d)$/);
+  if (plainDigit) {
+    const num = parseInt(plainDigit[1], 10);
+    return num >= 1 && num <= 9 ? num : null;
+  }
+  return null;
+}
+
+function loadBnccSkills(): BnccSkillEntry[] {
+  if (cachedBnccSkills) {
+    return cachedBnccSkills;
+  }
+
+  const filePath = path.join(process.cwd(), 'data', 'bncc-geografia.md');
+  if (!fs.existsSync(filePath)) {
+    return [];
+  }
+
+  const raw = fs.readFileSync(filePath, 'utf-8');
+  const entries: BnccSkillEntry[] = [];
+
+  for (const rawLine of raw.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    const parts = line.split('|').map((part) => part.trim());
+    if (parts.length < 4) continue;
+
+    const [rawCode, ano, unidadeTematica, ...textParts] = parts;
+    const code = rawCode.replace(/^\(|\)$/g, '').trim().toUpperCase();
+    const text = textParts.join(' | ').trim();
+
+    if (!code || !ano || !text) continue;
+
+    entries.push({
+      code,
+      ano,
+      gradeNumber: extractGradeNumber(ano),
+      unidadeTematica,
+      text,
+    });
+  }
+
+  cachedBnccSkills = entries;
+  return entries;
+}
+
+function filterBnccByLearningLevel(skills: BnccSkillEntry[], learningLevel: string): BnccSkillEntry[] {
+  const targetGrade = extractGradeNumber(learningLevel);
+  if (targetGrade === null) {
+    return [];
+  }
+  return skills.filter((skill) => skill.gradeNumber === targetGrade);
+}
 
 function sanitizeText(val: unknown, maxLen: number): string {
   if (typeof val !== 'string') return '';
@@ -24,43 +105,6 @@ function sanitizeText(val: unknown, maxLen: number): string {
 
 function cleanOptionPrefix(val: string): string {
   return val.replace(/^(\(?\[?[A-Da-d0-9]\)?\]?[\)\.\:\-\s]+)\s*/, '').trim();
-}
-
-function isBnccCoherentWithLevel(code: string, learningLevel: string): boolean {
-  const normalizedCode = code.trim().toUpperCase();
-  if (!BNCC_EF_REGEX.test(normalizedCode)) {
-    return false;
-  }
-
-  const digits = normalizedCode.slice(2, 4);
-  const d1 = parseInt(digits[0], 10);
-  const d2 = parseInt(digits[1], 10);
-
-  let validYears: number[] = [];
-  if (d1 === 0 && d2 >= 1 && d2 <= 9) {
-    validYears = [d2];
-  } else if (d1 >= 1 && d2 <= 9 && d1 < d2) {
-    for (let y = d1; y <= d2; y++) {
-      validYears.push(y);
-    }
-  } else {
-    return false;
-  }
-
-  const levelLower = learningLevel.toLowerCase();
-
-  // Códigos EF são exclusivos do Ensino Fundamental
-  if (levelLower.includes('educação infantil') || levelLower.includes('educacao infantil') || levelLower.includes('ensino médio') || levelLower.includes('ensino medio')) {
-    return false;
-  }
-
-  const gradeMatch = levelLower.match(/(\d)\s*[ºo°]?\s*ano/);
-  if (gradeMatch) {
-    const selectedGrade = parseInt(gradeMatch[1], 10);
-    return validYears.includes(selectedGrade);
-  }
-
-  return true;
 }
 
 function parseGeminiError(error: any): { status: number; message: string } {
@@ -133,13 +177,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const body = typeof req.body === 'string' ? (() => {
-    try {
-      return JSON.parse(req.body);
-    } catch {
-      return null;
-    }
-  })() : req.body;
+  const body =
+    typeof req.body === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(req.body);
+          } catch {
+            return null;
+          }
+        })()
+      : req.body;
 
   if (!body || typeof body !== 'object') {
     return res.status(400).json({ error: 'Corpo da requisição inválido.' });
@@ -178,6 +225,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ? learningLevel.trim().slice(0, 100)
       : 'Geral';
 
+  // Carrega e filtra as habilidades oficiais da BNCC do arquivo de referência
+  const allBnccSkills = loadBnccSkills();
+  const filteredBnccSkills = filterBnccByLearningLevel(allBnccSkills, safeLearningLevel);
+  const hasBnccForLevel = filteredBnccSkills.length > 0;
+
   const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
 
   const ai = new GoogleGenAI({
@@ -189,56 +241,63 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     },
   });
 
-  const responseSchema = {
-    type: Type.OBJECT,
-    properties: {
-      title: { type: Type.STRING },
-      description: { type: Type.STRING },
-      themeColors: {
-        type: Type.ARRAY,
-        items: { type: Type.STRING },
-      },
-      bncc: {
+  const schemaProperties: Record<string, any> = {
+    title: { type: Type.STRING },
+    description: { type: Type.STRING },
+    themeColors: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    rules: { type: Type.STRING },
+    board: {
+      type: Type.ARRAY,
+      items: {
         type: Type.OBJECT,
         properties: {
-          code: { type: Type.STRING },
+          id: { type: Type.INTEGER },
+          type: {
+            type: Type.STRING,
+            enum: ['start', 'finish', 'bonus', 'penalty', 'challenge', 'empty'],
+          },
+          title: { type: Type.STRING },
           description: { type: Type.STRING },
         },
-        required: ['code', 'description'],
-      },
-      rules: { type: Type.STRING },
-      board: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            id: { type: Type.INTEGER },
-            type: {
-              type: Type.STRING,
-              enum: ['start', 'finish', 'bonus', 'penalty', 'challenge', 'empty'],
-            },
-            title: { type: Type.STRING },
-            description: { type: Type.STRING },
-          },
-          required: ['id', 'type', 'title', 'description'],
-        },
-      },
-      cards: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            type: { type: Type.STRING },
-            title: { type: Type.STRING },
-            description: { type: Type.STRING },
-            options: { type: Type.ARRAY, items: { type: Type.STRING } },
-            answer: { type: Type.STRING },
-          },
-          required: ['type', 'title', 'description'],
-        },
+        required: ['id', 'type', 'title', 'description'],
       },
     },
-    required: ['title', 'description', 'bncc', 'rules', 'board', 'cards'],
+    cards: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          type: { type: Type.STRING },
+          title: { type: Type.STRING },
+          description: { type: Type.STRING },
+          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+          answer: { type: Type.STRING },
+        },
+        required: ['type', 'title', 'description'],
+      },
+    },
+  };
+
+  const requiredFields = ['title', 'description', 'rules', 'board', 'cards'];
+
+  if (hasBnccForLevel) {
+    schemaProperties.bncc = {
+      type: Type.OBJECT,
+      properties: {
+        code: { type: Type.STRING },
+      },
+      required: ['code'],
+    };
+    requiredFields.push('bncc');
+  }
+
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: schemaProperties,
+    required: requiredFields,
   };
 
   const bonusSpacesCount = Math.max(2, Math.round(parsedSpaces * 0.2));
@@ -248,6 +307,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const challengeCardsCount = Math.max(2, Math.round(parsedCards * 0.6));
   const bonusCardsCount = Math.max(1, Math.round(parsedCards * 0.2));
   const penaltyCardsCount = Math.max(1, parsedCards - challengeCardsCount - bonusCardsCount);
+
+  const bnccPromptSection = hasBnccForLevel
+    ? `
+2. BNCC (LISTA OFICIAL PARA ${safeLearningLevel}):
+   Escolha UMA habilidade desta lista, a mais adequada ao tema. Responda apenas com o código. Não use códigos fora da lista.
+${filteredBnccSkills.map((s) => `   - ${s.code}: ${s.text}`).join('\n')}
+`
+    : '';
 
   const prompt = `
 Você é um especialista em Gamificação Educacional e Design Pedagógico no Brasil.
@@ -260,16 +327,12 @@ REQUISITOS OBRIGATÓRIOS:
    - "title": título criativo e claro do jogo.
    - "description": descrição pedagógica breve (2 a 3 frases).
    - "themeColors": array com exatamente 3 cores em hexadecimal (#RRGGBB) harmoniosas com o tema: [corPrimaria, corSecundaria, corFundoClara].
-
-2. BNCC:
-   - Indique UMA habilidade da BNCC adequada ao tema e ao nível ${safeLearningLevel}, com o campo "code" no formato oficial (ex.: EF07GE05) e "description" com a descrição correspondente.
-   - Se não tiver certeza da habilidade exata, escolha a mais próxima e não invente códigos.
-
-3. REGRAS ("rules"):
+${bnccPromptSection}
+${hasBnccForLevel ? '3' : '2'}. REGRAS ("rules"):
    - Escreva regras curtas, objetivas e jogáveis em sala de aula, para 2 a 6 jogadores utilizando um dado comum (6 lados).
    - Explique preparação, turno do jogador, uso das casas especiais (Desafio, Bônus, Revés) e condição de vitória.
 
-4. TABULEIRO ("board" com EXATAMENTE ${parsedSpaces} casas):
+${hasBnccForLevel ? '4' : '3'}. TABULEIRO ("board" com EXATAMENTE ${parsedSpaces} casas):
    - Os "id" devem ser sequenciais começando em 1 até ${parsedSpaces}.
    - A primeira casa (id: 1) DEVE ter type: "start".
    - A última casa (id: ${parsedSpaces}) DEVE ter type: "finish".
@@ -280,7 +343,7 @@ REQUISITOS OBRIGATÓRIOS:
      * demais casas como "empty" (caminho livre)
    - Use ESTRITAMENTE os tipos: "start", "finish", "bonus", "penalty", "challenge" ou "empty".
 
-5. BARALHO DE CARTAS ("cards" com EXATAMENTE ${parsedCards} cartas):
+${hasBnccForLevel ? '5' : '4'}. BARALHO DE CARTAS ("cards" com EXATAMENTE ${parsedCards} cartas):
    - ${challengeCardsCount} cartas de tipo "Desafio":
      * "description": pergunta clara, direta e concisa (máximo 2 a 3 linhas).
      * "options": EXATAMENTE 4 alternativas curtas e distintas, SEM prefixos como "A)", "B)", "C)", "D)" ou números.
@@ -351,19 +414,28 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
             validColors[2] || DEFAULT_THEME_COLORS[2],
           ];
 
-    // 2. Validar BNCC
-    const rawBncc = gameData.bncc && typeof gameData.bncc === 'object' ? gameData.bncc : {};
-    const bnccCode = typeof rawBncc.code === 'string' ? rawBncc.code.trim().toUpperCase() : '';
-    const bnccDesc = sanitizeText(
-      rawBncc.description || 'Habilidade pedagógica relacionada ao tema da atividade.',
-      450
-    );
-    const bnccCoherent = isBnccCoherentWithLevel(bnccCode, safeLearningLevel);
-    const bncc: { code: string; description: string; verificar?: boolean } = {
-      code: bnccCode || 'Não informado',
-      description: bnccDesc,
-      ...(bnccCoherent ? {} : { verificar: true }),
-    };
+    // 2. Resolver BNCC exclusivamente a partir do arquivo de referência oficial (nunca usar descrição da IA)
+    let bncc: { code: string; description: string; verificar?: boolean } | null = null;
+    if (hasBnccForLevel) {
+      const rawCode =
+        typeof gameData.bncc?.code === 'string'
+          ? gameData.bncc.code.trim().replace(/^\(|\)$/g, '').toUpperCase()
+          : '';
+      const matchedSkill = filteredBnccSkills.find((s) => s.code === rawCode);
+
+      if (matchedSkill) {
+        bncc = {
+          code: matchedSkill.code,
+          description: matchedSkill.text,
+        };
+      } else {
+        bncc = {
+          code: rawCode,
+          description: '',
+          verificar: true,
+        };
+      }
+    }
 
     // 3. Normalizar Tabuleiro (ids sequenciais 1..parsedSpaces, 1ª start, última finish)
     const allowedTypes = new Set(['start', 'finish', 'bonus', 'penalty', 'challenge', 'empty']);

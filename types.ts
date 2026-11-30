@@ -39,7 +39,7 @@ export interface GameData {
   rules: string;
   themeColors?: string[];
   assets?: GameAssets;
-  bncc?: BNCCData;
+  bncc?: BNCCData | null;
   boardTexture?: string;
 }
 
