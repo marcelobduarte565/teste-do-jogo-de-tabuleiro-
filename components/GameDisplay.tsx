@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import type { GameData } from '../types';
+import type { GameData, BoardSpace, GameCard as GameCardType } from '../types';
 import GameBoard from './GameBoard';
 import GameCards from './GameCards';
 import GameRules from './GameRules';
@@ -21,19 +21,38 @@ const DownloadIcon = () => (
 
 interface GameDisplayProps {
   gameData: GameData;
+  onUpdateGameData?: (newData: GameData) => void;
 }
 
 type ActiveTab = 'board' | 'cards' | 'rules' | 'download';
 
-const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
+const GameDisplay: React.FC<GameDisplayProps> = ({ gameData, onUpdateGameData }) => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('board');
+
+  const handleUpdateBoard = (newBoard: BoardSpace[]) => {
+    if (onUpdateGameData) {
+      onUpdateGameData({
+        ...gameData,
+        board: newBoard,
+      });
+    }
+  };
+
+  const handleUpdateCards = (newCards: GameCardType[]) => {
+    if (onUpdateGameData) {
+      onUpdateGameData({
+        ...gameData,
+        cards: newCards,
+      });
+    }
+  };
 
   const renderContent = () => {
     switch (activeTab) {
       case 'board':
-        return <GameBoard board={gameData.board} />;
+        return <GameBoard board={gameData.board} boardTexture={gameData.boardTexture} onUpdateBoard={handleUpdateBoard} />;
       case 'cards':
-        return <GameCards cards={gameData.cards} />;
+        return <GameCards cards={gameData.cards} onUpdateCards={handleUpdateCards} />;
       case 'rules':
         return <GameRules rules={gameData.rules} />;
       case 'download':
@@ -46,10 +65,10 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
   const TabButton = ({ tabName, label, icon }: { tabName: ActiveTab; label: string; icon: React.ReactNode }) => (
     <button
       onClick={() => setActiveTab(tabName)}
-      className={`flex items-center gap-2 px-3 py-2 md:px-4 md:py-2 text-xs md:text-sm font-medium rounded-md transition-all duration-200 ${
+      className={`flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all duration-200 ${
         activeTab === tabName
-          ? 'bg-teal-600 text-white shadow-lg transform scale-105'
-          : 'bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white'
+          ? 'bg-teal-600 text-white shadow-sm scale-102'
+          : 'bg-stone-100 text-stone-700 hover:bg-stone-200/80 hover:text-stone-900'
       }`}
     >
       {icon}
@@ -57,40 +76,58 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData }) => {
     </button>
   );
 
+  const primaryColor = gameData.themeColors?.[0] || '#0D9488';
+  const secondaryColor = gameData.themeColors?.[1] || '#F59E0B';
+
   return (
     <div className="mt-8">
-      {/* Imagem de Capa Gerada */}
-      {gameData.coverImage && (
-        <div className="max-w-xs mx-auto mb-8 animate-fade-in">
-           <div className="aspect-square rounded-xl overflow-hidden border-4 border-teal-500/30 shadow-2xl relative group">
-              <img src={gameData.coverImage} alt="Capa do Jogo Gerada por IA" className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-center pb-4">
-                  <span className="text-white text-xs font-bold uppercase tracking-widest">Arte Gerada por IA</span>
-              </div>
-           </div>
+      {/* Bloco de Capa com Título sobre as Cores do Tema */}
+      <div className="max-w-xl mx-auto mb-8 animate-fade-in">
+        <div
+          className="rounded-2xl overflow-hidden border-2 border-stone-200/80 shadow-md p-6 sm:p-8 text-center text-white relative"
+          style={{
+            background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
+          }}
+        >
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-xs mb-3 text-3xl shadow-xs">
+            🎲
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-extrabold font-title tracking-tight drop-shadow-xs">
+            {gameData.title}
+          </h3>
+          <p className="mt-2 text-xs sm:text-sm font-semibold uppercase tracking-widest text-white/90">
+            {gameData.board.length} Casas • {gameData.cards.length} Cartas
+          </p>
         </div>
-      )}
+      </div>
 
       {/* BNCC Banner */}
       {gameData.bncc && (
-          <div className="max-w-4xl mx-auto mb-6 bg-blue-900/30 border border-blue-800 rounded-lg p-4 flex items-start gap-4 animate-fade-in">
-              <div className="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded shadow uppercase tracking-wider shrink-0 mt-1">
-                  BNCC: {gameData.bncc.code}
+          <div className="max-w-4xl mx-auto mb-6 bg-amber-50/90 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4 shadow-2xs animate-fade-in">
+              <div className="shrink-0 flex flex-col items-start gap-1.5 mt-0.5">
+                  <div className="bg-amber-500 text-white text-xs font-extrabold px-3 py-1 rounded-lg shadow-2xs uppercase tracking-wider">
+                      BNCC: {gameData.bncc.code}
+                  </div>
               </div>
-              <div>
-                  <h4 className="text-blue-200 font-semibold text-sm mb-1">Habilidade Trabalhada</h4>
-                  <p className="text-gray-300 text-sm italic">{gameData.bncc.description}</p>
+              <div className="flex-1">
+                  <h4 className="text-amber-950 font-bold text-sm sm:text-base mb-0.5">Habilidade Pedagógica Trabalhada</h4>
+                  <p className="text-stone-700 text-sm italic font-medium">{gameData.bncc.description}</p>
+                  {gameData.bncc.verificar && (
+                      <p className="mt-2 text-xs font-bold text-amber-900 bg-amber-100/90 border border-amber-300/80 rounded-lg px-2.5 py-1.5 inline-block">
+                          ⚠ Confira esta habilidade no documento oficial da BNCC.
+                      </p>
+                  )}
               </div>
           </div>
       )}
 
-      <div className="flex flex-wrap justify-center gap-2 p-2 bg-gray-900 rounded-lg max-w-4xl mx-auto mb-8 sticky top-0 z-50 shadow-xl border-b border-gray-800">
+      <div className="flex flex-wrap justify-center gap-2 p-2 bg-white rounded-2xl max-w-4xl mx-auto mb-6 sticky top-4 z-40 shadow-sm border border-stone-200/90">
         <TabButton tabName="board" label="Tabuleiro" icon={<BoardIcon />} />
         <TabButton tabName="cards" label="Cartas" icon={<CardsIcon />} />
         <TabButton tabName="rules" label="Regras" icon={<RulesIcon />} />
         <TabButton tabName="download" label="Customizar & Baixar" icon={<DownloadIcon />} />
       </div>
-      <div className="p-1 md:p-4 bg-gray-800/30 rounded-xl border border-gray-700 min-h-[400px]">
+      <div className="p-3 sm:p-6 bg-white/80 rounded-2xl border border-stone-200/90 shadow-sm min-h-[400px]">
         {renderContent()}
       </div>
     </div>

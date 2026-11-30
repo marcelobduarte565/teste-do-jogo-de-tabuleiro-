@@ -1,4 +1,3 @@
-
 export interface BoardSpace {
   id: number;
   type: 'start' | 'finish' | 'bonus' | 'penalty' | 'challenge' | 'empty';
@@ -10,8 +9,9 @@ export interface GameCard {
   type: string;
   title: string;
   description: string;
-  answer?: string;
+  answer?: string | null;
   options?: string[]; // Opções de múltipla escolha
+  revisar?: boolean;
 }
 
 export interface GroundingMetadata {
@@ -22,12 +22,13 @@ export interface GroundingMetadata {
 export interface GameAssets {
   normalSpaceIcon?: string;
   specialSpaceIcon?: string;
-  cardImages?: Record<string, string>; 
+  cardImages?: Record<string, string>;
 }
 
 export interface BNCCData {
   code: string;
   description: string;
+  verificar?: boolean;
 }
 
 export interface GameData {
@@ -36,11 +37,10 @@ export interface GameData {
   board: BoardSpace[];
   cards: GameCard[];
   rules: string;
-  themeColors?: string[]; 
+  themeColors?: string[];
   assets?: GameAssets;
   bncc?: BNCCData;
-  coverImage?: string; // Base64 image string
-  boardTexture?: string; // Base64 background pattern
+  boardTexture?: string;
 }
 
 export interface PdfSettings {

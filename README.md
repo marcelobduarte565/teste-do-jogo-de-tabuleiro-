@@ -1,20 +1,49 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Gerador de Jogos de Tabuleiro Educativos
 
-# Run and deploy your AI Studio app
+Aplicação React + Vite com função serverless em `/api/generate-game.ts` para gerar jogos de tabuleiro pedagógicos alinhados à BNCC e exportá-los em PDF pronto para impressão, mantendo a chave da API Gemini protegida no servidor.
 
-This contains everything you need to run your app locally.
+## Variáveis de Ambiente
 
-View your app in AI Studio: https://ai.studio/apps/drive/1NVpRKEsrfewfPuaM-LQXZsjUtGOLL13K
+Crie um arquivo `.env.local` na raiz (ou copie de `.env.example`) com as variáveis abaixo:
 
-## Run Locally
+```env
+GEMINI_API_KEY=sua_chave_do_google_ai_studio
+GEMINI_MODEL=gemini-2.5-flash
+```
 
-**Prerequisites:**  Node.js
+- `GEMINI_API_KEY` **(obrigatória)**: chave da API do Google Gemini usada exclusivamente no servidor (`/api/generate-game.ts`).
+- `GEMINI_MODEL` *(opcional)*: modelo Gemini utilizado na geração do jogo. Padrão: `gemini-2.5-flash`.
 
+> **Segurança:** Nunca versione `.env` ou `.env.local` nem exponha `GEMINI_API_KEY` com prefixo `VITE_`.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Como Rodar Localmente
+
+**Pré-requisitos:** Node.js 18+ e a [Vercel CLI](https://vercel.com/docs/cli) instalada (`npm i -g vercel`).
+
+1. Instale as dependências:
+   ```bash
+   npm install
+   ```
+2. Copie o arquivo de exemplo e preencha sua chave:
+   ```bash
+   cp .env.example .env.local
+   ```
+3. Inicie o projeto com `vercel dev` (necessário para executar localmente a função serverless `/api/generate-game`):
+   ```bash
+   vercel dev
+   ```
+
+*(Alternativamente, `npm run dev` também executa o servidor Express + Vite localmente delegando para a mesma função `/api/generate-game.ts`.)*
+
+## Como Fazer Deploy no Vercel
+
+1. Envie este repositório para o GitHub, GitLab ou Bitbucket.
+2. Acesse [vercel.com/new](https://vercel.com/new) e importe o repositório.
+3. Confirme as configurações do projeto (detectadas automaticamente):
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+4. Em **Settings > Environment Variables**, adicione:
+   - `GEMINI_API_KEY` = sua chave do Google AI Studio
+   - `GEMINI_MODEL` = `gemini-2.5-flash` *(opcional)*
+5. Clique em **Deploy**. O Vercel publicará o frontend estático a partir de `dist` e a função serverless em `/api/generate-game`.

@@ -6,10 +6,10 @@ interface GameRulesProps {
 
 const GameRules: React.FC<GameRulesProps> = ({ rules }) => {
   return (
-    <div className="p-4 md:p-8 max-w-4xl mx-auto">
-      <h3 className="text-3xl font-bold mb-6 text-center text-teal-300">Regras do Jogo</h3>
-      <div className="bg-gray-900 p-6 rounded-lg">
-        <p className="whitespace-pre-line text-base leading-relaxed text-gray-300">
+    <div className="p-2 sm:p-6 max-w-4xl mx-auto">
+      <h3 className="text-2xl sm:text-3xl font-extrabold mb-6 text-center text-stone-800 font-title">Regras do Jogo</h3>
+      <div className="bg-white border border-stone-200 p-6 sm:p-8 rounded-2xl shadow-xs">
+        <p className="whitespace-pre-line text-stone-700 text-base sm:text-lg leading-relaxed font-medium">
           {rules}
         </p>
       </div>

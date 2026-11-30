@@ -1,11 +1,15 @@
-
 import React, { useState, useCallback } from 'react';
 import type { GameData } from './types';
-import { generateGame, generateCoverImage, generateBoardTexture } from './services/geminiService';
+import { generateGame } from './services/geminiService';
 import Header from './components/Header';
 import GameInput from './components/GameInput';
 import GameDisplay from './components/GameDisplay';
 import LoadingSpinner from './components/LoadingSpinner';
+
+export const DEFAULT_TEXTURE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='%230d9488' fill-opacity='0.08'%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3Ccircle cx='32' cy='32' r='2'/%3E%3Cpath d='M24 0v48M0 24h48' stroke='%230d9488' stroke-opacity='0.05' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E";
+
+const DEFAULT_THEME_COLORS = ['#0D9488', '#F59E0B', '#F3F4F6'];
 
 const App: React.FC = () => {
   const [userInput, setUserInput] = useState<string>('');
@@ -22,31 +26,20 @@ const App: React.FC = () => {
     setIsLoading(true);
     setError(null);
     setGameData(null);
-    
+
     try {
       setLoadingStep(`Gerando lógica pedagógica (${spaces} casas, ${cards} cartas)...`);
       const data = await generateGame(userInput, spaces, cards, learningLevel);
-      
-      setLoadingStep('Criando arte visual e texturas...');
-      
-      const coverImagePromise = generateCoverImage(data.title, userInput);
-      const boardTexturePromise = generateBoardTexture(userInput);
 
-      const [coverImage, boardTexture] = await Promise.all([
-          coverImagePromise,
-          boardTexturePromise
-      ]);
-
-      if (coverImage) data.coverImage = coverImage;
-      if (boardTexture) data.boardTexture = boardTexture;
-      
-      // Cores padrão baseadas no tema para o tabuleiro
-      data.themeColors = ["#10B981", "#3B82F6", "#F3F4F6"];
+      data.boardTexture = DEFAULT_TEXTURE;
+      if (!Array.isArray(data.themeColors) || data.themeColors.length < 3) {
+        data.themeColors = DEFAULT_THEME_COLORS;
+      }
 
       setGameData(data);
     } catch (e: any) {
-      console.error(e);
-      setError('Não foi possível gerar o jogo. Verifique se sua API_KEY está correta e tente novamente.');
+      const errorMsg = e?.message || 'Não foi possível gerar o jogo. Por favor, tente novamente em instantes.';
+      setError(errorMsg);
     } finally {
       setIsLoading(false);
       setLoadingStep('');
@@ -54,10 +47,10 @@ const App: React.FC = () => {
   }, [userInput]);
 
   return (
-    <div className="min-h-screen bg-gray-900 text-gray-200 font-sans">
-      <main className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-[#FBF7F0] text-stone-800 font-sans pb-16">
+      <main className="container mx-auto px-4 py-6 sm:py-10 max-w-6xl">
         <Header />
-        
+
         <GameInput
           userInput={userInput}
           setUserInput={setUserInput}
@@ -66,24 +59,24 @@ const App: React.FC = () => {
         />
 
         {isLoading && (
-          <div className="flex flex-col items-center justify-center mt-12">
+          <div className="flex flex-col items-center justify-center mt-12 bg-white/80 p-8 rounded-2xl border border-stone-200 shadow-sm max-w-md mx-auto">
             <LoadingSpinner />
-            <p className="mt-4 text-lg text-teal-400 animate-pulse">{loadingStep}</p>
+            <p className="mt-4 text-base font-bold text-teal-700 animate-pulse text-center">{loadingStep}</p>
           </div>
         )}
 
         {error && (
-          <div className="mt-8 bg-red-900/50 border border-red-700 text-red-300 px-4 py-3 rounded-lg text-center max-w-2xl mx-auto">
-            <p className="font-bold">Atenção</p>
+          <div className="mt-8 bg-red-50 border border-red-200 text-red-800 px-5 py-4 rounded-2xl text-center max-w-2xl mx-auto shadow-sm">
+            <p className="font-bold text-base mb-1">Atenção</p>
             <p className="text-sm">{error}</p>
           </div>
         )}
 
         {gameData && !isLoading && (
-          <div className="mt-8 animate-fade-in">
-            <h2 className="text-4xl font-bold text-center text-teal-400 drop-shadow-lg">{gameData.title}</h2>
-            <p className="text-center text-lg mt-2 mb-6 text-gray-400 max-w-3xl mx-auto">{gameData.description}</p>
-            <GameDisplay gameData={gameData} />
+          <div className="mt-10 animate-fade-in">
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-center text-stone-800 font-title">{gameData.title}</h2>
+            <p className="text-center text-base sm:text-lg mt-2 mb-8 text-stone-600 max-w-3xl mx-auto leading-relaxed">{gameData.description}</p>
+            <GameDisplay gameData={gameData} onUpdateGameData={setGameData} />
           </div>
         )}
       </main>

@@ -5,8 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gerador de Jogo de Tabuleiro AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito+Sans:ital,opsz,wght@0,6..12,400;0,6..12,600;0,6..12,700;1,6..12,400&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
+      body {
+        font-family: 'Nunito Sans', sans-serif;
+      }
+      h1, h2, h3, .font-title {
+        font-family: 'Baloo 2', cursive;
+      }
       .perspective-1000 { perspective: 1000px; }
       .preserve-3d { transform-style: preserve-3d; }
       .rotate-y-180 { transform: rotateY(180deg); }
@@ -17,27 +26,13 @@
       }
       .animate-fade-in { animation: fade-in 0.5s ease-out forwards; }
       
-      /* Otimização de scroll para as cartas */
+      /* Scrollbar para listas e cartas */
       .scrollbar-thin::-webkit-scrollbar { width: 4px; }
       .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
-      .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+      .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(120,113,108,0.2); border-radius: 10px; }
     </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "@google/genai": "https://esm.sh/@google/genai@^1.38.0",
-    "react-markdown": "https://esm.sh/react-markdown@^10.1.0",
-    "vite": "https://esm.sh/vite@^7.3.1",
-    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2",
-    "jspdf": "https://esm.sh/jspdf@^4.0.0"
-  }
-}
-</script>
 </head>
-  <body class="bg-gray-900 overflow-x-hidden">
+  <body class="bg-[#FBF7F0] text-stone-800 overflow-x-hidden min-h-screen">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
   </body>
