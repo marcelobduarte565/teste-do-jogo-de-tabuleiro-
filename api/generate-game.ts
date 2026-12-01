@@ -446,11 +446,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const trimmedInput = userInput.trim();
-  if (trimmedInput.length > 300) {
-    return res.status(400).json({
-      error: 'O tema do jogo deve ter no máximo 300 caracteres.',
-    });
-  }
 
   const parsedSpaces = Number(numSpaces);
   if (!Number.isInteger(parsedSpaces) || parsedSpaces < 10 || parsedSpaces > 60) {

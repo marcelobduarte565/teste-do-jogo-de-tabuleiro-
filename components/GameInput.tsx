@@ -130,7 +130,6 @@ const GameInput: React.FC<GameInputProps> = ({ userInput, setUserInput, onGenera
               value={userInput}
               onChange={(e) => setUserInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              maxLength={300}
               placeholder="Ex: Bacias hidrográficas do Brasil, Urbanização e problemas urbanos..."
               className="w-full h-32 p-4 pr-32 bg-stone-50 border-2 border-stone-200 rounded-xl text-stone-800 placeholder-stone-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition-all resize-none text-base sm:text-lg leading-relaxed shadow-inner"
               disabled={isLoading}
