@@ -52,10 +52,14 @@ const PdfCustomizer: React.FC<PdfCustomizerProps> = ({ gameData }) => {
     if (bgTextureImage) {
         ctx.save();
         ctx.globalAlpha = settings.textureOpacity;
-        const pattern = ctx.createPattern(bgTextureImage, 'repeat');
-        if (pattern) {
-            ctx.fillStyle = pattern;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (gameData.boardTexture?.startsWith('data:image/svg')) {
+            const pattern = ctx.createPattern(bgTextureImage, 'repeat');
+            if (pattern) {
+                ctx.fillStyle = pattern;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else {
+                ctx.drawImage(bgTextureImage, 0, 0, canvas.width, canvas.height);
+            }
         } else {
             ctx.drawImage(bgTextureImage, 0, 0, canvas.width, canvas.height);
         }

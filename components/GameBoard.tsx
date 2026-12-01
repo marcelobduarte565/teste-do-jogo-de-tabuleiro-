@@ -23,10 +23,16 @@ const GameBoard: React.FC<GameBoardProps> = ({ board, boardTexture, onUpdateBoar
       className="p-4 sm:p-6 rounded-2xl relative overflow-hidden transition-all bg-stone-50 border border-stone-200/80"
       style={
         boardTexture
-          ? {
-              backgroundImage: `linear-gradient(rgba(251, 247, 240, 0.72), rgba(251, 247, 240, 0.72)), url("${boardTexture}")`,
-              backgroundRepeat: 'repeat',
-            }
+          ? boardTexture.startsWith('data:image/svg')
+            ? {
+                backgroundImage: `linear-gradient(rgba(251, 247, 240, 0.72), rgba(251, 247, 240, 0.72)), url("${boardTexture}")`,
+                backgroundRepeat: 'repeat',
+              }
+            : {
+                backgroundImage: `linear-gradient(rgba(251, 247, 240, 0.86), rgba(251, 247, 240, 0.86)), url("${boardTexture}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
           : {}
       }
     >

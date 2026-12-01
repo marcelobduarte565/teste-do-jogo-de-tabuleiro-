@@ -94,10 +94,25 @@ const drawCoverPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
     doc.setFillColor(secondaryRgb.r, secondaryRgb.g, secondaryRgb.b);
     doc.roundedRect(24, 34, 162, 54, 6, 6, 'F');
 
-    // Emblema central do jogo (sem imagem externa de capa)
-    doc.setFillColor(255, 255, 255);
-    doc.circle(105, 138, 36, 'F');
-    drawDieIcon(doc, 105, 138, 42);
+    // Capa com imagem (quando existir) ou emblema central do jogo
+    if (gameData.coverImage) {
+        try {
+            const lowerCover = gameData.coverImage.toLowerCase();
+            const format = lowerCover.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+            doc.setFillColor(255, 255, 255);
+            doc.roundedRect(45, 96, 120, 90, 4, 4, 'F');
+            doc.addImage(gameData.coverImage, format, 49, 100, 112, 82);
+        } catch (e) {
+            console.warn('Erro ao embutir imagem de capa no PDF:', e);
+            doc.setFillColor(255, 255, 255);
+            doc.circle(105, 138, 36, 'F');
+            drawDieIcon(doc, 105, 138, 42);
+        }
+    } else {
+        doc.setFillColor(255, 255, 255);
+        doc.circle(105, 138, 36, 'F');
+        drawDieIcon(doc, 105, 138, 42);
+    }
 
     // Título sobre o bloco temático
     doc.setTextColor(255, 255, 255);
@@ -110,7 +125,7 @@ const drawCoverPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
     doc.setFontSize(13);
     doc.setFont('helvetica', 'normal');
     const descLines = doc.splitTextToSize(gameData.description, 156);
-    doc.text(descLines, 105, 198, { align: 'center' });
+    doc.text(descLines, 105, 200, { align: 'center' });
 
     // Resumo e BNCC
     doc.setFontSize(11);

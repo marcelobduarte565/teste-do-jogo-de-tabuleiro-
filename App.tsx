@@ -31,7 +31,9 @@ const App: React.FC = () => {
       setLoadingStep(`Gerando lógica pedagógica (${spaces} casas, ${cards} cartas)...`);
       const data = await generateGame(userInput, spaces, cards, learningLevel);
 
-      data.boardTexture = DEFAULT_TEXTURE;
+      if (!data.boardTexture) {
+        data.boardTexture = DEFAULT_TEXTURE;
+      }
       if (!Array.isArray(data.themeColors) || data.themeColors.length < 3) {
         data.themeColors = DEFAULT_THEME_COLORS;
       }

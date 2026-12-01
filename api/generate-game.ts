@@ -9,6 +9,244 @@ export const config = {
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const DEFAULT_THEME_COLORS = ['#0D9488', '#F59E0B', '#F3F4F6'];
+const DEFAULT_IMAGE_SHEET_ID = '1K3gAjvGpdzCaojweRKNIVYjBmYgqXKQ02XJNL6875yk';
+const SHEET_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+
+interface SheetImageEntry {
+  url: string;
+  keywords: string;
+}
+
+let cachedImageSheet: { sheetId: string; expiresAt: number; entries: SheetImageEntry[] } | null = null;
+
+function parseCsvRows(csvText: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (csvText[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (csvText[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  return rows;
+}
+
+function normalizeImageUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if (driveMatch) {
+    return `https://drive.google.com/uc?export=view&id=${driveMatch[1]}`;
+  }
+  return trimmed;
+}
+
+function isSafeExternalImageUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function loadImageSheetEntries(): Promise<SheetImageEntry[]> {
+  const rawSheetId = process.env.IMAGE_SHEET_ID?.trim() || DEFAULT_IMAGE_SHEET_ID;
+  if (!/^[a-zA-Z0-9_-]{10,120}$/.test(rawSheetId)) {
+    return [];
+  }
+
+  const now = Date.now();
+  if (cachedImageSheet && cachedImageSheet.sheetId === rawSheetId && cachedImageSheet.expiresAt > now) {
+    return cachedImageSheet.entries;
+  }
+
+  try {
+    const csvUrl = `https://docs.google.com/spreadsheets/d/${rawSheetId}/export?format=csv`;
+    const response = await fetch(csvUrl, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const csvText = await response.text();
+    const rows = parseCsvRows(csvText);
+    const entries: SheetImageEntry[] = [];
+
+    // Ignora a primeira linha (cabeçalho) e linhas sem link válido
+    for (let i = 1; i < rows.length; i++) {
+      const colA = (rows[i][0] || '').trim();
+      const colB = (rows[i][1] || '').trim();
+      if (!colA && !colB) continue;
+
+      let rawLink = '';
+      let keywords = '';
+
+      if (/^https?:\/\//i.test(colA)) {
+        rawLink = colA;
+        keywords = colB;
+      } else if (/^https?:\/\//i.test(colB)) {
+        rawLink = colB;
+        keywords = colA;
+      } else {
+        continue;
+      }
+
+      const normalizedUrl = normalizeImageUrl(rawLink);
+      if (!isSafeExternalImageUrl(normalizedUrl)) continue;
+
+      entries.push({
+        url: normalizedUrl,
+        keywords: sanitizeText(keywords || 'geral', 200),
+      });
+    }
+
+    cachedImageSheet = {
+      sheetId: rawSheetId,
+      expiresAt: now + SHEET_CACHE_TTL_MS,
+      entries,
+    };
+
+    return entries;
+  } catch (err) {
+    console.warn('[api/generate-game] Falha ao carregar planilha de imagens:', err);
+    return [];
+  }
+}
+
+async function downloadImageAsDataUrl(imageUrl: string): Promise<string | null> {
+  if (!isSafeExternalImageUrl(imageUrl)) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(imageUrl, {
+      redirect: 'follow',
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Accept: 'image/jpeg,image/png,image/*;q=0.8',
+      },
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    if (response.url && !isSafeExternalImageUrl(response.url)) {
+      return null;
+    }
+
+    const rawContentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    let mimeType: 'image/jpeg' | 'image/png' | null = null;
+    if (rawContentType === 'image/jpeg' || rawContentType === 'image/jpg') {
+      mimeType = 'image/jpeg';
+    } else if (rawContentType === 'image/png') {
+      mimeType = 'image/png';
+    } else {
+      return null;
+    }
+
+    const contentLengthHeader = response.headers.get('content-length');
+    if (contentLengthHeader) {
+      const declaredSize = parseInt(contentLengthHeader, 10);
+      if (Number.isFinite(declaredSize) && declaredSize > MAX_IMAGE_BYTES) {
+        return null;
+      }
+    }
+
+    let buffer: Buffer;
+    if (response.body) {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_IMAGE_BYTES) {
+            await reader.cancel().catch(() => {});
+            return null;
+          }
+          chunks.push(value);
+        }
+      }
+      buffer = Buffer.concat(chunks, totalBytes);
+    } else {
+      const arrayBuf = await response.arrayBuffer();
+      if (arrayBuf.byteLength > MAX_IMAGE_BYTES) {
+        return null;
+      }
+      buffer = Buffer.from(arrayBuf);
+    }
+
+    if (buffer.byteLength === 0 || buffer.byteLength > MAX_IMAGE_BYTES) {
+      return null;
+    }
+
+    return `data:${mimeType};base64,${buffer.toString('base64')}`;
+  } catch (err) {
+    console.warn('[api/generate-game] Falha ao baixar imagem selecionada:', err);
+    return null;
+  }
+}
 
 interface BnccSkillEntry {
   code: string;
@@ -238,6 +476,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const filteredBnccSkills = filterBnccByLearningLevel(allBnccSkills, safeLearningLevel);
   const hasBnccForLevel = filteredBnccSkills.length > 0;
 
+  // Carrega o banco de imagens do Google Sheets (cache 10 min; nunca falha a geração)
+  const sheetImages = await loadImageSheetEntries();
+  const hasSheetImages = sheetImages.length > 0;
+
   const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
   const configuredModel = process.env.GEMINI_MODEL?.trim();
   const isValidModelId = Boolean(configuredModel && /^gemini-[a-zA-Z0-9._-]+$/.test(configuredModel));
@@ -305,6 +547,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     requiredFields.push('bncc');
   }
 
+  if (hasSheetImages) {
+    schemaProperties.imageIndex = { type: Type.INTEGER };
+    requiredFields.push('imageIndex');
+  }
+
   const responseSchema = {
     type: Type.OBJECT,
     properties: schemaProperties,
@@ -327,6 +574,14 @@ ${filteredBnccSkills.map((s) => `   - ${s.code}: ${s.text}`).join('\n')}
 `
     : '';
 
+  const imagePromptSection = hasSheetImages
+    ? `
+BANCO DE IMAGENS (escolha pelo índice no campo "imageIndex"):
+   Escolha o número do índice (0 a ${sheetImages.length - 1}) cujas palavras-chave melhor combinam com o tema "${trimmedInput}". Se nenhuma imagem combinar bem, responda -1.
+${sheetImages.map((img, idx) => `   ${idx}: ${img.keywords}`).join('\n')}
+`
+    : '';
+
   const prompt = `
 Você é um professor de Geografia especialista em gamificação educacional e Design Pedagógico no Brasil.
 Crie um jogo de tabuleiro pedagógico completo de Geografia, divertido e pronto para uso em sala de aula sobre o tema: "${trimmedInput}".
@@ -339,7 +594,7 @@ REQUISITOS OBRIGATÓRIOS:
    - "title": título criativo e claro do jogo.
    - "description": descrição pedagógica breve (2 a 3 frases).
    - "themeColors": array com exatamente 3 cores em hexadecimal (#RRGGBB) harmoniosas com o tema: [corPrimaria, corSecundaria, corFundoClara].
-${bnccPromptSection}
+${bnccPromptSection}${imagePromptSection}
 ${hasBnccForLevel ? '3' : '2'}. REGRAS ("rules"):
    - Escreva regras curtas, objetivas e jogáveis em sala de aula, para 2 a 6 jogadores utilizando um dado comum (6 lados).
    - Explique preparação, turno do jogador, uso das casas especiais (Desafio, Bônus, Revés) e condição de vitória.
@@ -629,6 +884,15 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
       }
     }
 
+    // 5. Baixar imagem selecionada do banco (se imageIndex válido; falhas são ignoradas)
+    let downloadedImage: string | null = null;
+    if (hasSheetImages && typeof gameData.imageIndex === 'number' && Number.isInteger(gameData.imageIndex)) {
+      const idx = gameData.imageIndex;
+      if (idx >= 0 && idx < sheetImages.length) {
+        downloadedImage = await downloadImageAsDataUrl(sheetImages[idx].url);
+      }
+    }
+
     return res.status(200).json({
       title,
       description,
@@ -637,6 +901,7 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
       rules,
       board: normalizedBoard,
       cards: normalizedCards,
+      ...(downloadedImage ? { boardTexture: downloadedImage, coverImage: downloadedImage } : {}),
     });
   } catch (error: any) {
     const parsed = parseGeminiError(error);

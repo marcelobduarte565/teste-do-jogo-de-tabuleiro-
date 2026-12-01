@@ -81,24 +81,47 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData, onUpdateGameData })
 
   return (
     <div className="mt-8">
-      {/* Bloco de Capa com Título sobre as Cores do Tema */}
+      {/* Bloco de Capa com Imagem (quando houver) ou Título sobre as Cores do Tema */}
       <div className="max-w-xl mx-auto mb-8 animate-fade-in">
-        <div
-          className="rounded-2xl overflow-hidden border-2 border-stone-200/80 shadow-md p-6 sm:p-8 text-center text-white relative"
-          style={{
-            background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
-          }}
-        >
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-xs mb-3 text-3xl shadow-xs">
-            🎲
+        {gameData.coverImage ? (
+          <div className="rounded-2xl overflow-hidden border-2 border-stone-200/80 shadow-md bg-white relative">
+            <img
+              src={gameData.coverImage}
+              alt={`Capa do jogo ${gameData.title}`}
+              className="w-full h-56 sm:h-64 object-cover"
+            />
+            <div
+              className="p-4 sm:p-5 text-center text-white"
+              style={{
+                background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
+              }}
+            >
+              <h3 className="text-xl sm:text-2xl font-extrabold font-title tracking-tight drop-shadow-xs">
+                {gameData.title}
+              </h3>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-white/90">
+                {gameData.board.length} Casas • {gameData.cards.length} Cartas
+              </p>
+            </div>
           </div>
-          <h3 className="text-2xl sm:text-3xl font-extrabold font-title tracking-tight drop-shadow-xs">
-            {gameData.title}
-          </h3>
-          <p className="mt-2 text-xs sm:text-sm font-semibold uppercase tracking-widest text-white/90">
-            {gameData.board.length} Casas • {gameData.cards.length} Cartas
-          </p>
-        </div>
+        ) : (
+          <div
+            className="rounded-2xl overflow-hidden border-2 border-stone-200/80 shadow-md p-6 sm:p-8 text-center text-white relative"
+            style={{
+              background: `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`,
+            }}
+          >
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-xs mb-3 text-3xl shadow-xs">
+              🎲
+            </div>
+            <h3 className="text-2xl sm:text-3xl font-extrabold font-title tracking-tight drop-shadow-xs">
+              {gameData.title}
+            </h3>
+            <p className="mt-2 text-xs sm:text-sm font-semibold uppercase tracking-widest text-white/90">
+              {gameData.board.length} Casas • {gameData.cards.length} Cartas
+            </p>
+          </div>
+        )}
       </div>
 
       {/* BNCC Banner */}
