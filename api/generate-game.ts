@@ -357,6 +357,36 @@ function normalizeForMatch(val: string): string {
     .trim();
 }
 
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Sequência equilibrada de posições (0..3) para a alternativa correta: cada posição
+// aparece o mesmo número de vezes (±1), em ordem embaralhada.
+function buildBalancedAnswerSlots(count: number): number[] {
+  const slots: number[] = [];
+  while (slots.length < count) {
+    slots.push(...shuffleArray([0, 1, 2, 3]));
+  }
+  return shuffleArray(slots.slice(0, count));
+}
+
+// Reposiciona a alternativa correta no índice indicado e embaralha as demais.
+// Os modelos de IA tendem a colocar a resposta certa sempre em primeiro lugar.
+function placeAnswerAt(options: string[], answer: string, targetIndex: number): string[] {
+  const answerIdx = options.indexOf(answer);
+  if (answerIdx === -1 || options.length < 2) return options;
+  const others = shuffleArray(options.filter((_, i) => i !== answerIdx));
+  const target = Math.min(Math.max(targetIndex, 0), options.length - 1);
+  others.splice(target, 0, answer);
+  return others;
+}
+
 function resolveMatchingAnswer(rawAnswer: string, options: string[]): string | null {
   if (!rawAnswer) return null;
   const trimmed = rawAnswer.trim();
@@ -866,6 +896,8 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
 
     // 4. Normalizar e validar Cartas
     const rawCards = Array.isArray(gameData.cards) ? gameData.cards : [];
+    const answerSlots = buildBalancedAnswerSlots(parsedCards);
+    let answerSlotCursor = 0;
     const normalizedCards = rawCards.slice(0, parsedCards).map((c: any, idx: number) => {
       const cardType = sanitizeText(c?.type || 'Desafio', 25) || 'Desafio';
       const isChallengeCard =
@@ -905,11 +937,17 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
         }
       }
 
+      // Distribui a alternativa correta de forma equilibrada entre A, B, C e D
+      const finalOptions =
+        finalAnswer && cleanedOptions.includes(finalAnswer)
+          ? placeAnswerAt(cleanedOptions, finalAnswer, answerSlots[answerSlotCursor++ % answerSlots.length])
+          : cleanedOptions;
+
       return {
         type: cardType,
         title: sanitizeText(c?.title || `Carta ${idx + 1}`, 45),
         description: sanitizeText(c?.description || 'Ação da carta do jogo.', 200),
-        options: cleanedOptions,
+        options: finalOptions,
         answer: finalAnswer,
         ...(revisar ? { revisar: true } : {}),
       };
