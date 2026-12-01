@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -143,11 +143,12 @@ function parseGeminiError(error: any): { status: number; message: string } {
     code === 403 ||
     lower.includes('permission_denied') ||
     lower.includes('api_key_invalid') ||
-    lower.includes('api key not valid')
+    lower.includes('api key not valid') ||
+    lower.includes('api key')
   ) {
     return {
       status: 403,
-      message: 'Chave da API Gemini inválida ou sem permissão. Verifique a variável GEMINI_API_KEY.',
+      message: 'Chave da API Gemini inválida ou sem permissão. Verifique se a variável GEMINI_API_KEY em Settings > Secrets é uma chave válida do Google AI Studio (começa com "AIza...").',
     };
   }
 
@@ -155,6 +156,13 @@ function parseGeminiError(error: any): { status: number; message: string } {
     return {
       status: 404,
       message: `O modelo configurado em GEMINI_MODEL não foi encontrado ou não está disponível para esta chave (${innerMessage}).`,
+    };
+  }
+
+  if (code === 400) {
+    return {
+      status: 400,
+      message: `Requisição rejeitada pela API Gemini (400): ${innerMessage}`,
     };
   }
 
@@ -230,9 +238,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const filteredBnccSkills = filterBnccByLearningLevel(allBnccSkills, safeLearningLevel);
   const hasBnccForLevel = filteredBnccSkills.length > 0;
 
-  const DEFAULT_MODEL = 'gemini-4-hydrogen';
+  const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
   const configuredModel = process.env.GEMINI_MODEL?.trim();
-  const model = configuredModel || DEFAULT_MODEL;
+  const isValidModelId = Boolean(configuredModel && /^gemini-[a-zA-Z0-9._-]+$/.test(configuredModel));
+  const model = isValidModelId && configuredModel ? configuredModel : DEFAULT_MODEL;
 
   const ai = new GoogleGenAI({
     apiKey,
@@ -358,31 +367,60 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
   `.trim();
 
   try {
-    const generateWithModel = (targetModel: string) =>
-      ai.models.generateContent({
+    const generateWithModel = (targetModel: string) => {
+      const thinkingConfig =
+        targetModel.includes('flash-lite') || targetModel.startsWith('gemini-4-')
+          ? { thinkingLevel: ThinkingLevel.LOW }
+          : undefined;
+
+      return ai.models.generateContent({
         model: targetModel,
         contents: prompt,
         config: {
           responseMimeType: 'application/json',
           responseSchema,
-          temperature: 0.7,
+          temperature: 0.4,
           maxOutputTokens: 8192,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       });
+    };
 
+    let usedModel = model;
     let response;
     try {
       response = await generateWithModel(model);
     } catch (modelErr: any) {
       const parsedModelErr = parseGeminiError(modelErr);
-      if (parsedModelErr.status === 404 && model !== DEFAULT_MODEL) {
+      const isModelIssue =
+        parsedModelErr.status === 404 ||
+        parsedModelErr.message.toLowerCase().includes('unexpected model name format');
+      if (isModelIssue && model !== DEFAULT_MODEL) {
         console.warn(
-          `[api/generate-game] Modelo "${model}" retornou 404; usando fallback "${DEFAULT_MODEL}".`
+          `[api/generate-game] Modelo "${model}" indisponível (${parsedModelErr.status}); usando fallback "${DEFAULT_MODEL}".`
         );
+        usedModel = DEFAULT_MODEL;
         response = await generateWithModel(DEFAULT_MODEL);
       } else {
         throw modelErr;
       }
+    }
+
+    const usage = response.usageMetadata;
+    if (usage) {
+      console.log(
+        `[api/generate-game] model=${usedModel} input=${usage.promptTokenCount ?? 0} output=${usage.candidatesTokenCount ?? 0} thoughts=${usage.thoughtsTokenCount ?? 0} total=${usage.totalTokenCount ?? 0}`
+      );
+      res.setHeader('X-Gemini-Model', usedModel);
+      res.setHeader(
+        'X-Token-Usage',
+        JSON.stringify({
+          input: usage.promptTokenCount ?? 0,
+          output: usage.candidatesTokenCount ?? 0,
+          thoughts: usage.thoughtsTokenCount ?? 0,
+          total: usage.totalTokenCount ?? 0,
+        })
+      );
     }
 
     const rawText = response.text;
