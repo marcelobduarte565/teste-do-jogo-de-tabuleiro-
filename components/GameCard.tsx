@@ -121,7 +121,7 @@ const GameCard: React.FC<GameCardProps> = ({ card }) => {
                        <ul className="space-y-1.5 mt-2">
                            {card.options.map((opt, idx) => {
                                const labels = ['A', 'B', 'C', 'D'];
-                               const cleanOpt = opt.replace(/^(\(?\[?[A-Da-d0-9]\)?\]?[\)\.\:\-\s]+)\s*/, '').trim();
+                               const cleanOpt = opt.replace(/^(?:\([A-Da-d0-9]\)|\[[A-Da-d0-9]\]|[A-Da-d0-9][\)\.\:\]]|[A-Da-d0-9]\s*-\s+)\s*/, '').trim();
                                return (
                                    <li key={idx} className="flex items-start text-xs text-stone-800 bg-white/80 p-2 rounded-lg border border-stone-200/60 shadow-2xs">
                                        <span className="font-extrabold text-teal-700 mr-2">{labels[idx] || '-'}.</span>
@@ -134,24 +134,29 @@ const GameCard: React.FC<GameCardProps> = ({ card }) => {
                </div>
 
                {/* Resposta */}
-               {card.revisar ? (
-                   <div className="mt-2 pt-2 border-t border-stone-200/80">
-                       <p className="text-[11px] font-bold text-amber-800 bg-amber-100/90 border border-amber-300 px-2.5 py-1.5 rounded-lg text-center">
-                           ⚠ revisar resposta
-                       </p>
-                   </div>
-               ) : (() => {
+               {(() => {
                    const ans = typeof card.answer === 'string' ? card.answer.trim() : '';
-                   if (!ans) return null;
-                   const cleanAns = ans.replace(/^(\(?\[?[A-Da-d0-9]\)?\]?[\)\.\:\-\s]+)\s*/, '').trim();
-                   return (
-                       <div className="mt-2 pt-2 border-t border-stone-200/80">
-                           <p className="text-[10px] uppercase font-extrabold text-stone-500 mb-0.5">Resposta / Gabarito:</p>
-                           <p className="text-xs font-bold text-stone-900 bg-white/90 p-2 rounded-lg border border-stone-200/80 shadow-2xs">
-                               {cleanAns}
-                           </p>
-                       </div>
-                   );
+                   if (ans) {
+                       const cleanAns = ans.replace(/^(?:\([A-Da-d0-9]\)|\[[A-Da-d0-9]\]|[A-Da-d0-9][\)\.\:\]]|[A-Da-d0-9]\s*-\s+)\s*/, '').trim();
+                       return (
+                           <div className="mt-2 pt-2 border-t border-stone-200/80">
+                               <p className="text-[10px] uppercase font-extrabold text-stone-500 mb-0.5">Resposta / Gabarito:</p>
+                               <p className="text-xs font-bold text-stone-900 bg-white/90 p-2 rounded-lg border border-stone-200/80 shadow-2xs">
+                                   {cleanAns}
+                               </p>
+                           </div>
+                       );
+                   }
+                   if (card.revisar && card.options && card.options.length > 0) {
+                       return (
+                           <div className="mt-2 pt-2 border-t border-stone-200/80">
+                               <p className="text-[11px] font-bold text-amber-800 bg-amber-100/90 border border-amber-300 px-2.5 py-1.5 rounded-lg text-center">
+                                   ⚠ revisar resposta
+                               </p>
+                           </div>
+                       );
+                   }
+                   return null;
                })()}
 
                <div className="mt-2 pt-1 flex justify-between items-center border-t border-stone-200/60 text-[10px] text-stone-500 font-semibold">

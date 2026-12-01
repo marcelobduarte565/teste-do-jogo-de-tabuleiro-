@@ -366,7 +366,7 @@ function cleanOptionText(text: string): string {
     // 2. Remove loops repetitivos de frases de 2 palavras
     cleaned = cleaned.replace(/(\b[\wÀ-ÿ]+\s+[\wÀ-ÿ]+\b)(?:\s+\1){2,}/gi, '$1');
     // 3. Remove prefixos duplicados como "A)", "A -", "A.", "a)", "1)", "(A)", "[A]", "A: ", etc.
-    cleaned = cleaned.replace(/^(\(?\[?[A-Da-d0-9]\)?\]?[\)\.\:\-\s]+)\s*/, '').trim();
+    cleaned = cleaned.replace(/^(?:\([A-Da-d0-9]\)|\[[A-Da-d0-9]\]|[A-Da-d0-9][\)\.\:\]]|[A-Da-d0-9]\s*-\s+)\s*/, '').trim();
     // 4. Limite de segurança de caracteres
     if (cleaned.length > 85) {
         cleaned = cleaned.substring(0, 82).trim() + '...';
@@ -532,10 +532,9 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
             });
         }
 
-        // 8. Resposta / Gabarito no rodapé da carta (nunca inventa resposta se estiver nula para revisão)
-        const rawAns = card.revisar
-            ? 'REVISAR RESPOSTA'
-            : (typeof card.answer === 'string' && card.answer.trim().length > 0 ? card.answer.trim() : '');
+        // 8. Resposta / Gabarito no rodapé da carta (exibe apenas quando houver resposta válida)
+        const rawAns =
+            typeof card.answer === 'string' && card.answer.trim().length > 0 ? card.answer.trim() : '';
         
         if (rawAns) {
             const cleanAns = cleanOptionText(rawAns);

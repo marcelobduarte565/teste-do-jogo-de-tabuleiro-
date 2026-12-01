@@ -12,13 +12,23 @@ export const generateGame = async (
     body: JSON.stringify({ userInput, numSpaces, numCards, learningLevel }),
   });
 
-  if (!response.ok) {
-    const errorData = await response
-      .json()
-      .catch(() => ({ error: 'Não foi possível gerar o jogo.' }));
-    throw new Error(errorData.error || 'Não foi possível gerar o jogo.');
+  const rawText = await response.text();
+  let parsed: any = null;
+  try {
+    parsed = rawText ? JSON.parse(rawText) : null;
+  } catch {
+    parsed = null;
   }
 
-  const data = await response.json();
-  return data as GameData;
+  if (!response.ok) {
+    throw new Error(parsed?.error || 'Não foi possível gerar o jogo.');
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error(
+      'O servidor retornou uma resposta inesperada (HTML em vez de JSON), normalmente porque estava reiniciando ou a sessão expirou. Recarregue a página e tente novamente.'
+    );
+  }
+
+  return parsed as GameData;
 };

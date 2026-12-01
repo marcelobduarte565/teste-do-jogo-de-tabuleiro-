@@ -7,7 +7,7 @@ const Header: React.FC = () => {
       <div className="inline-flex items-center justify-center p-3 bg-amber-100/80 text-amber-700 rounded-2xl mb-3 shadow-sm border border-amber-200/60">
         <span className="text-3xl">🎲</span>
       </div>
-      <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-stone-800 tracking-tight leading-tight">
+      <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold italic text-stone-800 tracking-tight leading-tight">
         Gerador de Jogos de Tabuleiro
         <span className="text-teal-600 block sm:inline sm:ml-2">de Geografia</span>
       </h1>

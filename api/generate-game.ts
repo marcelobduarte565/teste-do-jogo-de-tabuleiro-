@@ -342,7 +342,62 @@ function sanitizeText(val: unknown, maxLen: number): string {
 }
 
 function cleanOptionPrefix(val: string): string {
-  return val.replace(/^(\(?\[?[A-Da-d0-9]\)?\]?[\)\.\:\-\s]+)\s*/, '').trim();
+  return val
+    .replace(/^(?:\([A-Da-d0-9]\)|\[[A-Da-d0-9]\]|[A-Da-d0-9][\)\.\:\]]|[A-Da-d0-9]\s*-\s+)\s*/, '')
+    .trim();
+}
+
+function normalizeForMatch(val: string): string {
+  return val
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s]+/g, ' ')
+    .replace(/[.;:!?]+$/g, '')
+    .trim();
+}
+
+function resolveMatchingAnswer(rawAnswer: string, options: string[]): string | null {
+  if (!rawAnswer) return null;
+  const trimmed = rawAnswer.trim();
+  if (options.length === 0) return trimmed;
+
+  // 1. Correspondência exata
+  const cleaned = cleanOptionPrefix(trimmed);
+  if (cleaned && options.includes(cleaned)) return cleaned;
+  if (options.includes(trimmed)) return trimmed;
+
+  // 2. Correspondência normalizada (ignora maiúsculas, acentos e pontuação final)
+  const normAns = normalizeForMatch(cleaned || trimmed);
+  if (normAns) {
+    const exactNorm = options.find((opt) => normalizeForMatch(opt) === normAns);
+    if (exactNorm) return exactNorm;
+  }
+
+  // 3. Referência por letra ou número (ex: "A", "B)", "Alternativa C", "Opção 2")
+  const letterMatch = trimmed.match(
+    /^(?:alternativa|op[cç][aã]o|letra|resposta)?\s*[\(\[]?([A-Da-d1-4])[\)\]\.\:\-]?$/i
+  );
+  if (letterMatch) {
+    const token = letterMatch[1].toUpperCase();
+    const idx = /^[1-4]$/.test(token)
+      ? parseInt(token, 10) - 1
+      : token.charCodeAt(0) - 'A'.charCodeAt(0);
+    if (idx >= 0 && idx < options.length) {
+      return options[idx];
+    }
+  }
+
+  // 4. Prefixo / inclusão única (ex: quando resposta vem com comentário extra ou truncada)
+  if (normAns.length >= 3) {
+    const matches = options.filter((opt) => {
+      const normOpt = normalizeForMatch(opt);
+      return normOpt.length >= 3 && (normOpt.startsWith(normAns) || normAns.startsWith(normOpt));
+    });
+    if (matches.length === 1) return matches[0];
+  }
+
+  return null;
 }
 
 function parseGeminiError(error: any): { status: number; message: string } {
@@ -524,7 +579,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           options: { type: Type.ARRAY, items: { type: Type.STRING } },
           answer: { type: Type.STRING },
         },
-        required: ['type', 'title', 'description'],
+        required: ['type', 'title', 'description', 'options', 'answer'],
       },
     },
   };
@@ -825,19 +880,27 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
         .slice(0, 4);
 
       const rawAnswer =
-        typeof c?.answer === 'string' ? cleanOptionPrefix(sanitizeText(c.answer, 90)) : '';
+        typeof c?.answer === 'string' ? sanitizeText(c.answer, 90) : '';
 
-      let finalAnswer: string | null = rawAnswer || null;
+      let finalAnswer: string | null = null;
       let revisar = false;
 
-      if (cleanedOptions.length > 0 || isChallengeCard) {
-        if (cleanedOptions.length > 0 && rawAnswer && cleanedOptions.includes(rawAnswer)) {
-          finalAnswer = rawAnswer;
+      if (cleanedOptions.length > 0) {
+        const matched = resolveMatchingAnswer(rawAnswer, cleanedOptions);
+        if (matched) {
+          finalAnswer = matched;
         } else {
           finalAnswer = null;
           revisar = true;
         }
         if (isChallengeCard && cleanedOptions.length !== 4) {
+          revisar = true;
+        }
+      } else if (isChallengeCard) {
+        if (rawAnswer) {
+          finalAnswer = cleanOptionPrefix(rawAnswer) || rawAnswer;
+        } else {
+          finalAnswer = null;
           revisar = true;
         }
       }
@@ -865,7 +928,6 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
           description: 'Ótimo trabalho em equipe! Avance 2 casas no tabuleiro.',
           options: [],
           answer: null,
-          revisar: true,
         });
       } else {
         normalizedCards.push({
@@ -874,7 +936,6 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
           description: 'Hora de revisar o conteúdo com a turma. Volte 1 casa.',
           options: [],
           answer: null,
-          revisar: true,
         });
       }
     }

@@ -296,7 +296,7 @@ const PdfCustomizer: React.FC<PdfCustomizerProps> = ({ gameData }) => {
                         {currentCard.options && currentCard.options.length > 0 && (
                             <div className="space-y-1 bg-stone-50 p-2 rounded-lg border border-stone-200/80">
                                 {currentCard.options.slice(0, 4).map((opt, i) => {
-                                    const cleanOpt = opt.replace(/^(\(?\[?[A-Da-d0-9]\)?\]?[\)\.\:\-\s]+)\s*/, '').trim();
+                                    const cleanOpt = opt.replace(/^(?:\([A-Da-d0-9]\)|\[[A-Da-d0-9]\]|[A-Da-d0-9][\)\.\:\]]|[A-Da-d0-9]\s*-\s+)\s*/, '').trim();
                                     return (
                                         <div key={i} className="flex items-start text-left">
                                             <span className="text-[9px] font-bold mr-1 text-stone-500">{String.fromCharCode(65 + i)})</span>
@@ -310,7 +310,7 @@ const PdfCustomizer: React.FC<PdfCustomizerProps> = ({ gameData }) => {
 
                     {/* Resposta / Gabarito Normal */}
                     {(() => {
-                        const effectiveAns = currentCard.answer || (currentCard.options && currentCard.options.length > 0 ? currentCard.options[0] : '');
+                        const effectiveAns = typeof currentCard.answer === 'string' ? currentCard.answer.trim() : '';
                         if (!effectiveAns) return null;
                         return (
                             <div className="mt-2 p-1.5 rounded-md bg-stone-100/90 border border-stone-200 text-center">

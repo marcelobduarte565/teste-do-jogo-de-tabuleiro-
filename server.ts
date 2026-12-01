@@ -6,11 +6,19 @@ import generateGameHandler from './api/generate-game';
 const app = express();
 const PORT = 3000;
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 // Delega a rota local de desenvolvimento para a mesma função serverless usada no Vercel
 app.all('/api/generate-game', (req, res) => {
   return generateGameHandler(req as any, res as any);
+});
+
+app.use('/api', (err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!err) return next();
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'O texto enviado é grande demais para o servidor processar.' });
+  }
+  return res.status(err.status || 500).json({ error: err.message || 'Erro interno no servidor.' });
 });
 
 async function startServer() {
