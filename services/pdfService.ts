@@ -394,14 +394,14 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
     const cards = gameData.cards || [];
     if (cards.length === 0) return;
 
-    // 3 x 3 cartas ocupando a folha A4 quase de margem a margem (6 mm nas laterais e embaixo)
+    // 3 x 3 cartas ocupando a folha A4 quase de margem a margem (3 mm nas laterais e embaixo)
     const cols = 3; 
     const rows = 3; 
-    const marginX = 6; 
+    const marginX = 3; 
     const marginY = 22; 
-    const marginBottom = 6;
-    const cardW = (210 - 2 * marginX) / cols;              // 66 mm
-    const cardH = (297 - marginY - marginBottom) / rows;   // ~89,7 mm
+    const marginBottom = 3;
+    const cardW = (210 - 2 * marginX) / cols;              // 68 mm
+    const cardH = (297 - marginY - marginBottom) / rows;   // ~90,7 mm
     const S = cardW / 60; // fator de escala em relação ao tamanho antigo (60 x 82 mm)
     const T = S * 1.2;    // texto um pouco maior para aproveitar o espaço da carta
     const perPage = cols * rows;
