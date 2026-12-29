@@ -394,12 +394,16 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
     const cards = gameData.cards || [];
     if (cards.length === 0) return;
 
-    const cardW = 60; 
-    const cardH = 82; 
-    const marginX = 15; 
-    const marginY = 24; 
+    // 3 x 3 cartas ocupando a folha A4 quase de margem a margem (6 mm nas laterais e embaixo)
     const cols = 3; 
     const rows = 3; 
+    const marginX = 6; 
+    const marginY = 22; 
+    const marginBottom = 6;
+    const cardW = (210 - 2 * marginX) / cols;              // 66 mm
+    const cardH = (297 - marginY - marginBottom) / rows;   // ~89,7 mm
+    const S = cardW / 60; // fator de escala em relação ao tamanho antigo (60 x 82 mm)
+    const T = S * 1.2;    // texto um pouco maior para aproveitar o espaço da carta
     const perPage = cols * rows;
     const totalCardPages = Math.ceil(cards.length / perPage);
     const progressPerCard = (endProgress - startProgress) / cards.length;
@@ -477,32 +481,32 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
         doc.setFillColor(typeRgb.r, typeRgb.g, typeRgb.b);
         // @ts-ignore
         doc.setGState(new doc.GState({ opacity: 0.12 }));
-        doc.roundedRect(x + 3.5, y + 3.5, cardW - 7, 6.5, 1.5, 1.5, 'F');
+        doc.roundedRect(x + 3.5, y + 3.5, cardW - 7, 6.5 * S, 1.5, 1.5, 'F');
         // @ts-ignore
         doc.setGState(new doc.GState({ opacity: 1.0 }));
 
-        drawSymbol(doc, card.type, x + cardW - 7, y + 6.8, 4.2, typeColor);
+        drawSymbol(doc, card.type, x + cardW - 7, y + 3.5 + 3.25 * S, 4.2 * S, typeColor);
 
-        doc.setFontSize(6.2);
+        doc.setFontSize(6.2 * S);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(typeRgb.r, typeRgb.g, typeRgb.b);
         const typeLabel = (card.type || 'CARTA').toUpperCase();
-        doc.text(typeLabel, x + 5.2, y + 7.2);
+        doc.text(typeLabel, x + 5.2, y + 3.5 + 3.7 * S);
 
         // 5. Título da Carta
-        const titlePt = hasOptions ? (isSmall ? 7.5 : isLarge ? 9.0 : 8.2) : (isSmall ? 8.5 : isLarge ? 10.5 : 9.5);
+        const titlePt = T * (hasOptions ? (isSmall ? 7.5 : isLarge ? 9.0 : 8.2) : (isSmall ? 8.5 : isLarge ? 10.5 : 9.5));
         doc.setTextColor(20, 20, 20); 
         doc.setFontSize(titlePt);
         doc.setFont('helvetica', 'bold');
         const formattedTitle = formatText(card.title || 'Carta', settings.uppercaseText);
         const titleLines = doc.splitTextToSize(formattedTitle, cardW - 8);
         const renderedTitleLines = titleLines.slice(0, 2);
-        doc.text(renderedTitleLines, x + (cardW / 2), y + 13.8, { align: 'center' });
+        doc.text(renderedTitleLines, x + (cardW / 2), y + 13.8 * S, { align: 'center' });
 
-        let curY = y + 13.8 + (renderedTitleLines.length * (titlePt * 0.36)) + 1.2;
+        let curY = y + 13.8 * S + (renderedTitleLines.length * (titlePt * 0.36)) + 1.2;
 
         // 6. Descrição / Pergunta (Completa sem corte abrupto)
-        const descPt = hasOptions ? (isSmall ? 6.2 : isLarge ? 7.2 : 6.6) : (isSmall ? 7.5 : isLarge ? 9.0 : 8.2);
+        const descPt = T * (hasOptions ? (isSmall ? 6.2 : isLarge ? 7.2 : 6.6) : (isSmall ? 7.5 : isLarge ? 9.0 : 8.2));
         doc.setFontSize(descPt);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(45, 45, 45);
@@ -516,10 +520,10 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
 
         // 7. Opções de Múltipla Escolha (com limpeza de prefixos e quebra de linha segura)
         if (hasOptions && card.options) {
-            const optPt = isSmall ? 5.8 : isLarge ? 6.8 : 6.2;
+            const optPt = T * (isSmall ? 5.8 : isLarge ? 6.8 : 6.2);
             doc.setFontSize(optPt);
             const opts = card.options.slice(0, 4);
-            const maxOptionsY = y + cardH - 14.5;
+            const maxOptionsY = y + cardH - 14.5 * S;
             
             opts.forEach((opt, optIdx) => {
                 if (curY >= maxOptionsY) return;
@@ -554,7 +558,7 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
         
         if (rawAns) {
             const cleanAns = cleanOptionText(rawAns);
-            const footerBoxH = 9.5;
+            const footerBoxH = 9.5 * S;
             const footerY = y + cardH - footerBoxH - 3.2;
             const centerX = x + (cardW / 2);
 
@@ -565,14 +569,14 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
             doc.roundedRect(x + 3.5, footerY, cardW - 7, footerBoxH, 1.5, 1.5, 'FD');
 
             // Rótulo "GABARITO / RESPOSTA"
-            doc.setFontSize(5.2);
+            doc.setFontSize(5.2 * S);
             doc.setFont('helvetica', 'bold');
             doc.setTextColor(100, 110, 125);
             const guideLabel = settings.uppercaseText ? "GABARITO / RESPOSTA" : "Gabarito / Resposta";
-            doc.text(guideLabel, centerX, footerY + 2.8, { align: 'center' });
+            doc.text(guideLabel, centerX, footerY + 2.8 * S, { align: 'center' });
 
             // Resposta em destaque normal (com split para caber perfeitamente)
-            const ansPt = isSmall ? 6.0 : isLarge ? 7.5 : 6.6;
+            const ansPt = S * (isSmall ? 6.0 : isLarge ? 7.5 : 6.6);
             doc.setFontSize(ansPt);
             doc.setFont('helvetica', 'bold'); 
             doc.setTextColor(20, 25, 35);
@@ -580,11 +584,11 @@ const drawCardsPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
             const ansLines = doc.splitTextToSize(formattedAns, cardW - 9);
             
             if (ansLines.length === 1) {
-                doc.text(ansLines[0], centerX, footerY + 7.0, { align: 'center' });
+                doc.text(ansLines[0], centerX, footerY + 7.0 * S, { align: 'center' });
             } else {
-                doc.text(ansLines[0], centerX, footerY + 5.8, { align: 'center' });
+                doc.text(ansLines[0], centerX, footerY + 5.8 * S, { align: 'center' });
                 if (ansLines[1]) {
-                    doc.text(ansLines[1], centerX, footerY + 8.4, { align: 'center' });
+                    doc.text(ansLines[1], centerX, footerY + 8.4 * S, { align: 'center' });
                 }
             }
         }
