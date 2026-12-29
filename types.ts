@@ -31,6 +31,15 @@ export interface BNCCData {
   verificar?: boolean;
 }
 
+export interface ImageCredit {
+  id: string;
+  title: string;
+  author: string;
+  license: string;
+  source: string;
+  sourceUrl: string;
+}
+
 export interface GameData {
   title: string;
   description: string;
@@ -41,6 +50,7 @@ export interface GameData {
   assets?: GameAssets;
   bncc?: BNCCData | null;
   coverImage?: string;
+  imageCredit?: ImageCredit;
   boardTexture?: string;
 }
 

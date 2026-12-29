@@ -9,72 +9,139 @@ export const config = {
 
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const DEFAULT_THEME_COLORS = ['#0D9488', '#F59E0B', '#F3F4F6'];
-const DEFAULT_IMAGE_SHEET_ID = '1K3gAjvGpdzCaojweRKNIVYjBmYgqXKQ02XJNL6875yk';
-const SHEET_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB
+const IMAGE_USER_AGENT =
+  'GeradorJogosGeografia/1.0 (https://teste-do-jogo-de-tabuleiro.vercel.app; projeto educacional PROFGEO)';
 
-interface SheetImageEntry {
-  url: string;
-  keywords: string;
+// ---------------------------------------------------------------------------
+// Banco de imagens (data/banco-imagens.json, gerado por scripts/build-image-bank.py
+// a partir da planilha "Banco de imagens de Geografia - BNCC"). Só contém imagens
+// com licença aberta. A escolha é feita em código, sem custo de IA.
+// ---------------------------------------------------------------------------
+
+interface BankImage {
+  id: string;
+  title: string;
+  keywords: string[];
+  theme: string;
+  content: string;
+  type: string;
+  place: string;
+  skills: string[];
+  source: string;
+  author: string;
+  license: string;
+  sourceUrl: string;
+  imageUrl: string;
+  thumbUrl?: string;
+  foreignText?: boolean;
 }
 
-let cachedImageSheet: { sheetId: string; expiresAt: number; entries: SheetImageEntry[] } | null = null;
+export interface ImageCredit {
+  id: string;
+  title: string;
+  author: string;
+  license: string;
+  source: string;
+  sourceUrl: string;
+}
 
-function parseCsvRows(csvText: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = '';
-  let inQuotes = false;
+let cachedImageBank: BankImage[] | null = null;
 
-  for (let i = 0; i < csvText.length; i++) {
-    const ch = csvText[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (csvText[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(field);
-      field = '';
-    } else if (ch === '\r') {
-      if (csvText[i + 1] === '\n') i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = '';
-    } else if (ch === '\n') {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = '';
-    } else {
-      field += ch;
+function loadImageBank(): BankImage[] {
+  if (cachedImageBank) return cachedImageBank;
+  try {
+    const filePath = path.join(process.cwd(), 'data', 'banco-imagens.json');
+    if (!fs.existsSync(filePath)) {
+      cachedImageBank = [];
+      return cachedImageBank;
     }
+    const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+    cachedImageBank = Array.isArray(parsed)
+      ? parsed.filter((img: any) => img && typeof img.imageUrl === 'string' && Array.isArray(img.skills))
+      : [];
+  } catch (err) {
+    console.warn('[api/generate-game] Falha ao ler o banco de imagens:', err);
+    cachedImageBank = [];
   }
-
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-
-  return rows;
+  return cachedImageBank;
 }
 
-function normalizeImageUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  const driveMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-  if (driveMatch) {
-    return `https://drive.google.com/uc?export=view&id=${driveMatch[1]}`;
+const STOPWORDS = new Set([
+  'a', 'o', 'as', 'os', 'de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'um', 'uma',
+  'para', 'por', 'com', 'sem', 'sobre', 'entre', 'ao', 'aos', 'que', 'se', 'sua', 'seu', 'suas', 'seus',
+  'jogo', 'tabuleiro', 'geografia', 'ano', 'anos', 'turma', 'aula', 'brasileiro', 'brasileira',
+]);
+
+function normalizeToken(word: string): string {
+  let w = word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (w.length > 4 && w.endsWith('oes')) w = w.slice(0, -3) + 'ao';
+  else if (w.length > 4 && w.endsWith('aes')) w = w.slice(0, -3) + 'ao';
+  else if (w.length > 4 && w.endsWith('is')) w = w.slice(0, -2) + 'l';
+  else if (w.length > 4 && w.endsWith('es')) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith('s')) w = w.slice(0, -1);
+  return w;
+}
+
+function tokenize(text: string): string[] {
+  return (text || '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3)
+    .map(normalizeToken)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+}
+
+function scoreImage(img: BankImage, queryTokens: Set<string>): number {
+  if (queryTokens.size === 0) return 0;
+  let score = 0;
+  const strong = new Set([...img.keywords.flatMap(tokenize), ...tokenize(img.title)]);
+  const weak = new Set([...tokenize(img.content), ...tokenize(img.theme), ...tokenize(img.place)]);
+  for (const t of queryTokens) {
+    if (strong.has(t)) score += 3;
+    else if (weak.has(t)) score += 1;
   }
-  return trimmed;
+  if (img.foreignText) score -= 1; // imagem com texto em outra língua: só se não houver melhor
+  return score;
+}
+
+/**
+ * Escolhe a imagem do banco: primeiro entre as imagens ligadas à habilidade BNCC do jogo,
+ * depois entre as do mesmo ano; desempata pela proximidade com o tema e o título.
+ */
+function selectBankImage(
+  bank: BankImage[],
+  themeText: string,
+  bnccCode: string | null,
+  gradeNumber: number | null
+): BankImage | null {
+  if (bank.length === 0) return null;
+  const queryTokens = new Set(tokenize(themeText));
+
+  const pickBest = (pool: BankImage[], minScore: number): BankImage | null => {
+    if (pool.length === 0) return null;
+    const scored = pool.map((img) => ({ img, score: scoreImage(img, queryTokens) }));
+    const best = Math.max(...scored.map((s) => s.score));
+    if (best < minScore) return null;
+    const top = scored.filter((s) => s.score === best);
+    return top[Math.floor(Math.random() * top.length)].img;
+  };
+
+  if (bnccCode) {
+    const bySkill = bank.filter((img) => img.skills.includes(bnccCode));
+    const chosen = pickBest(bySkill, -Infinity);
+    if (chosen) return chosen;
+  }
+
+  if (gradeNumber) {
+    const gradePrefix = `EF0${gradeNumber}GE`;
+    const byGrade = bank.filter((img) => img.skills.some((c) => c.startsWith(gradePrefix)));
+    const chosen = pickBest(byGrade, 1);
+    if (chosen) return chosen;
+  }
+
+  // Sem BNCC (ex.: "Livre / Geral"): só usa imagem se combinar com o tema
+  return pickBest(bank, 3);
 }
 
 function isSafeExternalImageUrl(rawUrl: string): boolean {
@@ -103,73 +170,6 @@ function isSafeExternalImageUrl(rawUrl: string): boolean {
   }
 }
 
-async function loadImageSheetEntries(): Promise<SheetImageEntry[]> {
-  const rawSheetId = process.env.IMAGE_SHEET_ID?.trim() || DEFAULT_IMAGE_SHEET_ID;
-  if (!/^[a-zA-Z0-9_-]{10,120}$/.test(rawSheetId)) {
-    return [];
-  }
-
-  const now = Date.now();
-  if (cachedImageSheet && cachedImageSheet.sheetId === rawSheetId && cachedImageSheet.expiresAt > now) {
-    return cachedImageSheet.entries;
-  }
-
-  try {
-    const csvUrl = `https://docs.google.com/spreadsheets/d/${rawSheetId}/export?format=csv`;
-    const response = await fetch(csvUrl, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!response.ok) {
-      return [];
-    }
-
-    const csvText = await response.text();
-    const rows = parseCsvRows(csvText);
-    const entries: SheetImageEntry[] = [];
-
-    // Ignora a primeira linha (cabeçalho) e linhas sem link válido
-    for (let i = 1; i < rows.length; i++) {
-      const colA = (rows[i][0] || '').trim();
-      const colB = (rows[i][1] || '').trim();
-      if (!colA && !colB) continue;
-
-      let rawLink = '';
-      let keywords = '';
-
-      if (/^https?:\/\//i.test(colA)) {
-        rawLink = colA;
-        keywords = colB;
-      } else if (/^https?:\/\//i.test(colB)) {
-        rawLink = colB;
-        keywords = colA;
-      } else {
-        continue;
-      }
-
-      const normalizedUrl = normalizeImageUrl(rawLink);
-      if (!isSafeExternalImageUrl(normalizedUrl)) continue;
-
-      entries.push({
-        url: normalizedUrl,
-        keywords: sanitizeText(keywords || 'geral', 200),
-      });
-    }
-
-    cachedImageSheet = {
-      sheetId: rawSheetId,
-      expiresAt: now + SHEET_CACHE_TTL_MS,
-      entries,
-    };
-
-    return entries;
-  } catch (err) {
-    console.warn('[api/generate-game] Falha ao carregar planilha de imagens:', err);
-    return [];
-  }
-}
-
 async function downloadImageAsDataUrl(imageUrl: string): Promise<string | null> {
   if (!isSafeExternalImageUrl(imageUrl)) {
     return null;
@@ -181,6 +181,7 @@ async function downloadImageAsDataUrl(imageUrl: string): Promise<string | null> 
       signal: AbortSignal.timeout(8000),
       headers: {
         Accept: 'image/jpeg,image/png,image/*;q=0.8',
+        'User-Agent': IMAGE_USER_AGENT,
       },
     });
 
@@ -556,9 +557,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const filteredBnccSkills = filterBnccByLearningLevel(allBnccSkills, safeLearningLevel);
   const hasBnccForLevel = filteredBnccSkills.length > 0;
 
-  // Carrega o banco de imagens do Google Sheets (cache 10 min; nunca falha a geração)
-  const sheetImages = await loadImageSheetEntries();
-  const hasSheetImages = sheetImages.length > 0;
+  // Banco de imagens local (licenças abertas); a escolha é feita em código, sem custo de IA
+  const imageBank = loadImageBank();
 
   const DEFAULT_MODEL = 'gemini-3.1-flash-lite';
   const configuredModel = process.env.GEMINI_MODEL?.trim();
@@ -627,11 +627,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     requiredFields.push('bncc');
   }
 
-  if (hasSheetImages) {
-    schemaProperties.imageIndex = { type: Type.INTEGER };
-    requiredFields.push('imageIndex');
-  }
-
   const responseSchema = {
     type: Type.OBJECT,
     properties: schemaProperties,
@@ -654,14 +649,6 @@ ${filteredBnccSkills.map((s) => `   - ${s.code}: ${s.text}`).join('\n')}
 `
     : '';
 
-  const imagePromptSection = hasSheetImages
-    ? `
-BANCO DE IMAGENS (escolha pelo índice no campo "imageIndex"):
-   Escolha o número do índice (0 a ${sheetImages.length - 1}) cujas palavras-chave melhor combinam com o tema "${trimmedInput}". Se nenhuma imagem combinar bem, responda -1.
-${sheetImages.map((img, idx) => `   ${idx}: ${img.keywords}`).join('\n')}
-`
-    : '';
-
   const prompt = `
 Você é um professor de Geografia especialista em gamificação educacional e Design Pedagógico no Brasil.
 Crie um jogo de tabuleiro pedagógico completo de Geografia, divertido e pronto para uso em sala de aula sobre o tema: "${trimmedInput}".
@@ -674,7 +661,7 @@ REQUISITOS OBRIGATÓRIOS:
    - "title": título criativo e claro do jogo.
    - "description": descrição pedagógica breve (2 a 3 frases).
    - "themeColors": array com exatamente 3 cores em hexadecimal (#RRGGBB) harmoniosas com o tema: [corPrimaria, corSecundaria, corFundoClara].
-${bnccPromptSection}${imagePromptSection}
+${bnccPromptSection}
 ${hasBnccForLevel ? '3' : '2'}. REGRAS ("rules"):
    - Escreva regras curtas, objetivas e jogáveis em sala de aula, para 2 a 6 jogadores utilizando um dado comum (6 lados).
    - Explique preparação, turno do jogador, uso das casas especiais (Desafio, Bônus, Revés) e condição de vitória.
@@ -978,13 +965,38 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
       }
     }
 
-    // 5. Baixar imagem selecionada do banco (se imageIndex válido; falhas são ignoradas)
-    let downloadedImage: string | null = null;
-    if (hasSheetImages && typeof gameData.imageIndex === 'number' && Number.isInteger(gameData.imageIndex)) {
-      const idx = gameData.imageIndex;
-      if (idx >= 0 && idx < sheetImages.length) {
-        downloadedImage = await downloadImageAsDataUrl(sheetImages[idx].url);
+    // 5. Escolher e baixar a imagem de capa do banco (falhas nunca impedem a geração)
+    let coverImage: string | null = null;
+    let imageCredit: ImageCredit | null = null;
+    const chosenImage = selectBankImage(
+      imageBank,
+      `${trimmedInput} ${title}`,
+      bncc && !bncc.verificar ? bncc.code : null,
+      extractGradeNumber(safeLearningLevel)
+    );
+    if (chosenImage) {
+      const candidates = [chosenImage.thumbUrl, chosenImage.imageUrl].filter(
+        (u): u is string => typeof u === 'string' && u.length > 0
+      );
+      for (const url of candidates) {
+        coverImage = await downloadImageAsDataUrl(url);
+        if (coverImage) break;
       }
+      if (coverImage) {
+        imageCredit = {
+          id: chosenImage.id,
+          title: chosenImage.title,
+          author: chosenImage.author,
+          license: chosenImage.license,
+          source: chosenImage.source,
+          sourceUrl: chosenImage.sourceUrl,
+        };
+      }
+      console.log(
+        `[api/generate-game] imagem ${chosenImage.id} (${chosenImage.title}) ${coverImage ? 'baixada' : 'falhou no download'}`
+      );
+    } else {
+      console.log('[api/generate-game] nenhuma imagem do banco combinou com o tema');
     }
 
     return res.status(200).json({
@@ -995,7 +1007,7 @@ Gere todas as ${parsedSpaces} casas e todas as ${parsedCards} cartas sem omitir 
       rules,
       board: normalizedBoard,
       cards: normalizedCards,
-      ...(downloadedImage ? { boardTexture: downloadedImage, coverImage: downloadedImage } : {}),
+      ...(coverImage && imageCredit ? { coverImage, imageCredit } : {}),
     });
   } catch (error: any) {
     const parsed = parseGeminiError(error);

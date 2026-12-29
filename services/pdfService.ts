@@ -101,7 +101,23 @@ const drawCoverPage = async (doc: jsPDF, gameData: GameData, settings: PdfSettin
             const format = lowerCover.startsWith('data:image/png') ? 'PNG' : 'JPEG';
             doc.setFillColor(255, 255, 255);
             doc.roundedRect(45, 96, 120, 90, 4, 4, 'F');
-            doc.addImage(gameData.coverImage, format, 49, 100, 112, 82);
+            // Encaixa a imagem na moldura mantendo a proporção (sem esticar)
+            const boxX = 49, boxY = 100, boxW = 112, boxH = 82;
+            const props = doc.getImageProperties(gameData.coverImage);
+            const ratio = props.width > 0 && props.height > 0 ? props.width / props.height : boxW / boxH;
+            let drawW = boxW, drawH = boxW / ratio;
+            if (drawH > boxH) { drawH = boxH; drawW = boxH * ratio; }
+            doc.addImage(gameData.coverImage, format, boxX + (boxW - drawW) / 2, boxY + (boxH - drawH) / 2, drawW, drawH);
+            if (gameData.imageCredit) {
+                const c = gameData.imageCredit;
+                const author = c.author.length > 90 ? `${c.author.slice(0, 87)}...` : c.author;
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(6.5);
+                doc.setFont('helvetica', 'normal');
+                const link = /^https:\/\//.test(c.sourceUrl) ? ` · ${c.sourceUrl}` : '';
+                const creditLines = doc.splitTextToSize(`Imagem: ${author} · ${c.license} · ${c.source}${link}`, 160).slice(0, 3);
+                doc.text(creditLines, 105, 189, { align: 'center' });
+            }
         } catch (e) {
             console.warn('Erro ao embutir imagem de capa no PDF:', e);
             doc.setFillColor(255, 255, 255);

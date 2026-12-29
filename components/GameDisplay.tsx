@@ -90,6 +90,24 @@ const GameDisplay: React.FC<GameDisplayProps> = ({ gameData, onUpdateGameData })
               alt={`Capa do jogo ${gameData.title}`}
               className="w-full h-56 sm:h-64 object-cover"
             />
+            {gameData.imageCredit && (
+              <p className="px-3 py-1.5 text-[11px] leading-snug text-stone-500 bg-stone-50 border-t border-stone-200">
+                Imagem: {gameData.imageCredit.title} · {gameData.imageCredit.author} ·{' '}
+                {gameData.imageCredit.license} ·{' '}
+                {/^https:\/\//.test(gameData.imageCredit.sourceUrl) ? (
+                  <a
+                    href={gameData.imageCredit.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline hover:text-stone-700"
+                  >
+                    {gameData.imageCredit.source}
+                  </a>
+                ) : (
+                  gameData.imageCredit.source
+                )}
+              </p>
+            )}
             <div
               className="p-4 sm:p-5 text-center text-white"
               style={{
